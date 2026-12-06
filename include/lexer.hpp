@@ -15,28 +15,28 @@
 
 // MARK: TokenType
 enum TokenType {
-    _identifier, 
+    Identifier, 
 
-    _lit_int,
-    _lit_char,
-    _lit_string,
+    LitInt,
+    LitChar,
+    LitString,
 
-    _key_void,
-    _key_int,
-    _key_return,
+    KeyVoid,
+    KeyInt,
+    KeyReturn,
 
-    _key_semi,
-    _key_parenthesis_open,
-    _key_parenthesis_close,
-    _key_brace_open,
-    _key_brace_close,
+    SymSemi,
+    SymParenthesisOpen,
+    SymParenthesisClose,
+    SymBraceOpen,
+    SymBraceClose,
 };
 
 std::ostream& operator<< (std::ostream& stream, TokenType tt);
 
 // MARK: TokenReg
 struct TokenReg {
-    TokenType id;;
+    TokenType id;
     std::regex rgx;
     bool isKeyword;
 
@@ -50,21 +50,25 @@ struct TokenReg {
 };
 
 inline std::vector<TokenReg> TOKENS = {
-    {TokenType::_lit_int, "[0-9]+\\b", false},
-    {TokenType::_key_int, "int\\b"},
-    {TokenType::_key_void, "void\\b"},
-    {TokenType::_key_return, "return\\b"},
-    {TokenType::_identifier, "[a-zA-Z_]\\w*\\b", false},
-    {TokenType::_key_parenthesis_open, "\\("},
-    {TokenType::_key_parenthesis_close, "\\)"},
-    {TokenType::_key_brace_open, "\\{"},
-    {TokenType::_key_brace_close, "\\}"},
-    {TokenType::_key_semi, ";"}
+    {TokenType::Identifier,         "[a-zA-Z_]\\w*\\b", false},
+
+    {TokenType::LitInt,             "[0-9]+\\b", false},
+
+    {TokenType::KeyInt,             "int\\b"},
+    {TokenType::KeyVoid,            "void\\b"},
+    {TokenType::KeyReturn,          "return\\b"},
+    
+    {TokenType::SymSemi,             ";", false},
+    {TokenType::SymParenthesisOpen, "\\(", false},
+    {TokenType::SymParenthesisClose, "\\)", false},
+    {TokenType::SymBraceOpen,        "\\{", false},
+    {TokenType::SymBraceClose,       "\\}", false},  
 };
 
 // MARK: Token
 struct Token {
-    TokenReg type;
+    // TODO: add line and collumn
+    TokenType type;
     std::optional<std::string> value;
 };
 
@@ -72,16 +76,11 @@ struct Token {
 class Tokenizer {
 public:
     std::vector<TokenReg> tokens;
-    std::map<TokenType, TokenReg> tokens_map;
-    std::vector<TokenReg> tokens_keyword;
 
     Tokenizer(std::vector<TokenReg> _tokens);
 
-    void initialize_tokens_map();
-    void initialize_tokens_keywords();
-
     std::optional<Token> matchesAnyToken(const std::string& str);
-    std::tuple<std::optional<Token>, std::smatch> findLonguestMatch(std::string str);
+    std::tuple<std::optional<Token>, size_t> findLonguestMatch(const std::string&);
     std::vector<Token> tokenize(std::string str);
 };
 

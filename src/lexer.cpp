@@ -34,32 +34,20 @@ std::optional<std::smatch> TokenReg::matchesMax(const std::string& str) const {
 }
 
 // MARK: Tokenizer
-Tokenizer::Tokenizer(std::vector<TokenReg> _tokens) : tokens(_tokens), tokens_map(), tokens_keyword() {
-    initialize_tokens_keywords();
-    initialize_tokens_map();
-}
-void Tokenizer::initialize_tokens_map() {
-    for (TokenReg token : tokens) {
-        tokens_map.insert({token.id, token});
-    }
-}
+Tokenizer::Tokenizer(std::vector<TokenReg> _tokens) : tokens(_tokens) { }
 
-void Tokenizer::initialize_tokens_keywords() {
-    tokens_keyword.clear();
-    std::copy_if(tokens.begin(), tokens.end(), std::back_inserter(tokens_keyword), [](const TokenReg& token){ return token.isKeyword; });
-}
 
 
 std::optional<Token> Tokenizer::matchesAnyToken(const std::string& str) {
     for (const TokenReg& token : tokens) {
         if (token.matches(str)) {
-            return Token{token, str};
+            return Token{token.id, str};
         }
     }
     return std::nullopt;
 }
 
-std::tuple<std::optional<Token>, std::smatch> Tokenizer::findLonguestMatch(std::string str) {    
+std::tuple<std::optional<Token>, size_t> Tokenizer::findLonguestMatch(const std::string& str) {    
     std::smatch mMatch;
     std::smatch match;
     std::optional<Token> token;
@@ -71,17 +59,18 @@ std::tuple<std::optional<Token>, std::smatch> Tokenizer::findLonguestMatch(std::
 
             if (match.length() == mMatch.length() && _token.isKeyword) { // prioritise keybord over identifier
                 mMatch = match;
-                token = Token{_token, match.str()};
+                token = Token{_token.id, match.str()};
             } else if  (match.length() > mMatch.length()) {
                 mMatch = match;
-                token = Token{_token, match.str()};
+                token = Token{_token.id, match.str()};
             }
         }
     }
 
-    return {token, mMatch};
+    return {token, mMatch.length()};
 }
 
+// TODO: add line and collumn
 std::vector<Token> Tokenizer::tokenize(std::string str) {
     std::string espace = " \n\b";
 
@@ -91,19 +80,19 @@ std::vector<Token> Tokenizer::tokenize(std::string str) {
         str.erase(0, str.find_first_not_of(espace));
 
         // find longuest token match
-        std::tuple<std::optional<Token>, std::smatch> match(findLonguestMatch(str));
+        std::tuple<std::optional<Token>, size_t> match(findLonguestMatch(str));
 
         // no token found
         if (!std::get<0>(match).has_value()) {
-            std::cerr << "Wrong syntax" << str << std::endl;
+            std::cerr << "Wrong syntax\n" << str << std::endl;
             throw EXIT_FAILURE;
         }
 
         Token token = std::get<0>(match).value();
-        std::smatch _match = std::get<1>(match);
+        size_t size = std::get<1>(match);
         tokens.push_back(token);
 
-        str.erase(0, _match.length());
+        str.erase(0, size);
     }
 
     return tokens;
@@ -111,5 +100,5 @@ std::vector<Token> Tokenizer::tokenize(std::string str) {
 
 
 std::ostream& operator<< (std::ostream& stream, Token token) {
-    return stream << "Token(" << token.type.id << ", '" << token.value.value() << "')";
+    return stream << "Token(" << token.type << ", '" << token.value.value() << "')";
 }

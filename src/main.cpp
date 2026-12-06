@@ -1,30 +1,41 @@
+#include <fstream>
 #include <iostream>
+#include <sstream>
 #include <map>
 #include <optional>
 #include <string>
 #include <vector>
-#include <fstream>
 #include <tuple>
+#include <stdexcept>
+#include <cstdlib>
+#include <variant>
+#include <unistd.h>
 #include "argparse/argparse.hpp"
 
 #include "lexer.hpp"
+#include "parser.hpp"
+#include "codeGen.hpp"
 
 #define VERSION "0.0.1"
+
 
 // MARK: parse_args
 void parse_args(argparse::ArgumentParser& program) {
     program.add_argument("files");
 
-    program.add_argument("-o", "--output")
-        .help("Path of the output file")
-        .flag();
-    program.add_argument("-S", "--assembly")
-        .help("Outputs an assembly file, but does not assemble or link it.")
-        .flag();
+    program.add_argument("-o")
+        .help("Path of the output file");
     program.add_argument("-arch")
         .help("Architecture of the output.")
         .default_value(std::string{"arm64"})
         .choices("arm64", "x64", "x86");
+    program.add_argument("--debug")
+        .help("Show debug output")
+        .flag();
+    program.add_argument("--save-temps")
+        .help("Save .s and .o files to the current folder")
+        .flag();
+
     auto &group = program.add_mutually_exclusive_group();
     group.add_argument("--lex")
         .help("Directs it to run the lexer, but stop before parsing")
@@ -35,45 +46,162 @@ void parse_args(argparse::ArgumentParser& program) {
     group.add_argument("--code-gen")
         .help("Directs it to perform lexing, parsing, and assembly generation, but stop before code emission")
         .flag();
+    group.add_argument("-S")
+        .help("Directs it to perform lexing, parsing, assembly generation, and ASM file, but stop before object file")
+        .flag();
+    group.add_argument("-c")
+        .help("Directs it to perform lexing, parsing, assembly generation, ASM file, and Object file, but stop before linker")
+        .flag();
 
-    program.add_description("Cool C Compiler. Small C compiler written in C++.");
-    program.add_epilog("© 2026-2027 Nathanaël Bontoux.");
+    program.add_description(std::string("Cool C Compiler v") + VERSION + ". Small C compiler written in C++");
+    program.add_epilog("MIT License\nCopyright © 2026-2027 Bontoux Nathanaël");
 }
+
+
+enum class StageType {
+    Lexer, Parser, Codegen, Assembly, Object, Link 
+};
+
+namespace fs = std::filesystem;
+
+struct OutputPaths {
+    fs::path cFile;
+    fs::path stem;
+    fs::path finalFile;
+    fs::path asmFile;
+    fs::path objectFile;
+    bool asmIsTemp = false;
+    bool objectIsTemp = false;
+};
+
+OutputPaths makeOutputPaths(const argparse::ArgumentParser& args, StageType endStage) {
+    fs::path cFile = fs::path(args.get<std::string>("files"));
+    fs::path stem = cFile.stem();
+    bool saveTemps = args.get<bool>("--save-temps");
+    std::optional<std::string> userOut = args.present<std::string>("-o");
+
+    // stem + extension
+    auto withExt = [&](const char* ext) { fs::path p = stem; p += ext; return p; };
+
+    // unique name
+    fs::path tmpDir = fs::temp_directory_path();
+    std::string unique = "-" + std::to_string(getpid());
+    auto tempFile = [&](const char* ext) { return tmpDir / (stem.string() + unique + ext); };
+
+    OutputPaths p;
+    p.cFile = cFile;
+    p.stem = stem;
+
+    // final output
+    if (userOut)                                p.finalFile = *userOut;
+    else if (endStage == StageType::Assembly)   p.finalFile = withExt(".s");
+    else if (endStage == StageType::Object)     p.finalFile = withExt(".o");
+    else                                        p.finalFile = stem;
+    // assembly file
+    if (endStage == StageType::Assembly)  p.asmFile = p.finalFile;
+    else if (saveTemps)                   p.asmFile = withExt(".s");
+    else { p.asmFile = tempFile(".s"); p.asmIsTemp = true; }
+
+    // object file
+    if (endStage == StageType::Object)    p.objectFile = p.finalFile;
+    else if (saveTemps)                   p.objectFile = withExt(".o");
+    else { p.objectFile = tempFile(".o"); p.objectIsTemp = true; }
+
+    return p;
+}
+
+// delete the temp files
+struct TempFileGuard {
+    const OutputPaths& paths;
+    ~TempFileGuard() {
+        std::error_code ec;
+        if (paths.asmIsTemp)    fs::remove(paths.asmFile, ec);
+        if (paths.objectIsTemp) fs::remove(paths.objectFile, ec);
+    }
+};
 
 // MARK: main
 int main(int argc, char* argv[]) {
-
-    argparse::ArgumentParser program("ccc", "0.0.1", argparse::default_arguments::help, false);
-    parse_args(program);
+    // Arg parser
+    argparse::ArgumentParser arg_parser("ccc", VERSION, argparse::default_arguments::help);
+    parse_args(arg_parser);
 
     try {
-        program.parse_args(argc, argv);
+        arg_parser.parse_args(argc, argv);
     }
     catch (const std::exception& err) {
         std::cerr << err.what() << std::endl;
-        std::cerr << program;
+        std::cerr << arg_parser;
         return 1;
     }
 
-    std::cout << "Welcome to Cool C Compiler v" << VERSION << std::endl;
-    std::cout << "Compiling " << program.get("files") << "..." << std::endl;
+    std::cout << "Welcome to Cool C Compiler v" << VERSION << "! \n\n";
+    std::cout << "Compiling " << arg_parser.get("files") << std::endl;
 
-    std::ifstream file(program.get("files"));
+    StageType endStage = StageType::Link;
+    if (arg_parser.get<bool>("--lex"))           endStage = StageType::Lexer;
+    else if (arg_parser.get<bool>("--parse"))    endStage = StageType::Parser;
+    else if (arg_parser.get<bool>("--code-gen")) endStage = StageType::Codegen;
+    else if (arg_parser.get<bool>("-S"))         endStage = StageType::Assembly;
+    else if (arg_parser.get<bool>("-c"))         endStage = StageType::Object;
+
+    bool debug = arg_parser.get<bool>("--debug");
+    OutputPaths paths = makeOutputPaths(arg_parser, endStage);
+    TempFileGuard guard{paths};
+    
+    // Reading file
+    std::ifstream file(paths.cFile);
+    if (!file.is_open()) {
+        throw std::runtime_error("File does not exist or can't be open.");
+    }
+    
     std::stringstream stream;
     stream << file.rdbuf();
-
     file.close();
-
-    std::cout << "File read successfully" << std::endl;
 
     std::string str = stream.str();
 
+    // Lexer
     Tokenizer tokenizer = Tokenizer(TOKENS);
     std::vector<Token> tokens = tokenizer.tokenize(str);
 
-    std::cout << "Lexer finished... : " << std::endl;
-    for (const Token& token : tokens) std::cout << token << " - ";
-    std::cout << std::endl;
+    if (debug) {
+        std::cout << "Lexer finished : " << std::endl;
+        for (const Token& token : tokens) std::cout << token << " - ";
+        std::cout << std::endl;
+    }
+    if (endStage == StageType::Lexer) return EXIT_SUCCESS;
+    
+    // Parser
+    Parser parser = Parser(tokens);
+    Program program = parser.parseProgram();
+
+    if (debug) {
+        std::cout << "Parser finished : " << std::endl;
+        print(program);
+    }
+    if (endStage == StageType::Parser) return EXIT_SUCCESS;
+
+    // Codegen
+    AsmProgram asmProgram = AsmFromC(program);
+    if (endStage == StageType::Codegen) return EXIT_SUCCESS;
+
+    // Assembly
+    {
+        std::ofstream out(paths.asmFile);
+        CodeEmitter emitter(out);
+        emitter << asmProgram;
+    }
+    if (endStage == StageType::Assembly) return EXIT_SUCCESS;
+
+    // Object
+    std::string oBuild = "as \"" + paths.asmFile.string() + "\" -o \"" + paths.objectFile.string() + "\"";
+    system(oBuild.c_str());
+    if (endStage == StageType::Object) return EXIT_SUCCESS;
+
+    // Linker
+    std::string oExe = "ld \"" + paths.objectFile.string() + "\" -o \"" + paths.finalFile.string() + "\" -lSystem -syslibroot `xcrun -sdk macosx --show-sdk-path` -e _main -arch arm64";
+    system(oExe.c_str());
 
     return EXIT_SUCCESS;
 }
