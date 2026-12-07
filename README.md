@@ -31,6 +31,32 @@ make translate-gcc CFILE=test/foo.c    # another file
 ```
 The C++ standard is c++20, and [argparse](https://github.com/p-ranav/argparse) is needed to parse the arguments. 
 
+### Test units
+
+I'm using [doctest](https://github.com/doctest/doctest/tree/master). 
+If you want to test cases (valid, invalid, return codes...), there is test units for you to try
+
+```bash
+make test                          # build ccc and the tests, then run all
+make test-build                    # build only
+make test ARGS='-sc=return_2__3'   # one C file (subcase filter)
+make test ARGS='-tc=*rejected*'    # only the invalid-programs test case
+make test ARGS='-ltc'              # list the test cases
+```
+
+If however you want to test a specific feature or a part of the pipeline (lexer, parser, emitter...), you can do
+
+```bash
+./bin/test_runner -sf="*test_parser*"    # only tests defined in test_parser.cpp
+./bin/test_runner -tc="*parser*"         # only test cases whose name matches
+./bin/test_runner -sc="return_2*"        # only matching subcases (e.g. one C file)
+```
+or 
+```bash
+make test-parser
+make test-lexer
+```
+
 ## Usage
 
 The usage is similar to GCC and Clang : `./ccc file.c` to compile, `./ccc file.c -o output`. 

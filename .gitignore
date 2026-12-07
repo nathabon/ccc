@@ -1,6 +1,14 @@
+# VSCode and MacOS
 .DS_Store
 .vscode
+
 ccc
+
+/bin/*
 *.s
+*.asm
 *.o
-/tests
+
+# Ignore every files not in a subfolder of /test
+/test/*
+!/test/*/

@@ -152,7 +152,9 @@ int main(int argc, char* argv[]) {
     // Reading file
     std::ifstream file(paths.cFile);
     if (!file.is_open()) {
-        throw std::runtime_error("File does not exist or can't be open.");
+        std::cerr << "File does not exist or can't be open." << std::endl;
+
+        return EXIT_FAILURE;
     }
     
     std::stringstream stream;
@@ -161,47 +163,59 @@ int main(int argc, char* argv[]) {
 
     std::string str = stream.str();
 
-    // Lexer
-    Tokenizer tokenizer = Tokenizer(TOKENS);
-    std::vector<Token> tokens = tokenizer.tokenize(str);
-
-    if (debug) {
-        std::cout << "Lexer finished : " << std::endl;
-        for (const Token& token : tokens) std::cout << token << " - ";
-        std::cout << std::endl;
-    }
-    if (endStage == StageType::Lexer) return EXIT_SUCCESS;
+    try {
     
-    // Parser
-    Parser parser = Parser(tokens);
-    Program program = parser.parseProgram();
+        // Lexer
+        Tokenizer tokenizer = Tokenizer(TOKENS);
+        std::vector<Token> tokens = tokenizer.tokenize(str);
 
-    if (debug) {
-        std::cout << "Parser finished : " << std::endl;
-        print(program);
+        if (debug) {
+            std::cout << "Lexer finished : " << std::endl;
+            for (const Token& token : tokens) std::cout << token << " - ";
+            std::cout << std::endl;
+        }
+        if (endStage == StageType::Lexer) return EXIT_SUCCESS;
+        
+        // Parser
+        Parser parser = Parser(tokens);
+        Program program = parser.parseProgram();
+
+        if (debug) {
+            std::cout << "Parser finished : " << std::endl;
+            print(program);
+        }
+        if (endStage == StageType::Parser) return EXIT_SUCCESS;
+
+        // Codegen
+        AsmProgram asmProgram = AsmFromC(program);
+        if (endStage == StageType::Codegen) return EXIT_SUCCESS;
+
+        // Assembly
+        {
+            std::ofstream out(paths.asmFile);
+            CodeEmitter emitter(out);
+            emitter << asmProgram;
+        }
+        if (endStage == StageType::Assembly) return EXIT_SUCCESS;
+
+        // Object
+        std::string oBuild = "as \"" + paths.asmFile.string() + "\" -o \"" + paths.objectFile.string() + "\"";
+        system(oBuild.c_str());
+        if (endStage == StageType::Object) return EXIT_SUCCESS;
+
+        // Linker
+        std::string oExe = "ld \"" + paths.objectFile.string() + "\" -o \"" + paths.finalFile.string() + "\" -lSystem -syslibroot `xcrun -sdk macosx --show-sdk-path` -e _main -arch arm64";
+        system(oExe.c_str());
+
+    } catch (const std::exception& e) {
+        std::cerr << "Compiling failed due to " << e.what() << std::endl;
+
+        return EXIT_FAILURE;
+    } catch (...) {
+        std::cerr << "Internal compiler error" << std::endl;
+
+        return EXIT_FAILURE;
     }
-    if (endStage == StageType::Parser) return EXIT_SUCCESS;
-
-    // Codegen
-    AsmProgram asmProgram = AsmFromC(program);
-    if (endStage == StageType::Codegen) return EXIT_SUCCESS;
-
-    // Assembly
-    {
-        std::ofstream out(paths.asmFile);
-        CodeEmitter emitter(out);
-        emitter << asmProgram;
-    }
-    if (endStage == StageType::Assembly) return EXIT_SUCCESS;
-
-    // Object
-    std::string oBuild = "as \"" + paths.asmFile.string() + "\" -o \"" + paths.objectFile.string() + "\"";
-    system(oBuild.c_str());
-    if (endStage == StageType::Object) return EXIT_SUCCESS;
-
-    // Linker
-    std::string oExe = "ld \"" + paths.objectFile.string() + "\" -o \"" + paths.finalFile.string() + "\" -lSystem -syslibroot `xcrun -sdk macosx --show-sdk-path` -e _main -arch arm64";
-    system(oExe.c_str());
 
     return EXIT_SUCCESS;
 }
