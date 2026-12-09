@@ -14,8 +14,11 @@
 
 #include "lexer.hpp"
 #include "parser.hpp"
-#include "codeGen.hpp"
+#include "tac.hpp"
 
+#include "backend/arm64/tacToAsm.hpp"
+#include "backend/arm64/asmPasses.hpp"
+#include "backend/arm64/codeEmitter.hpp"
 #define VERSION "0.0.1"
 
 
@@ -43,24 +46,28 @@ void parse_args(argparse::ArgumentParser& program) {
     group.add_argument("--parse")
         .help("Directs it to run the lexer and parser, but stop before assembly generation")
         .flag();
+    group.add_argument("--tac")
+        .help("Directs it to run the lexer and parser, but stop before TAC generation")
+        .flag();
     group.add_argument("--code-gen")
-        .help("Directs it to perform lexing, parsing, and assembly generation, but stop before code emission")
+        .help("Directs it to run the lexer and parser, TAC generation, and assembly generation, but stop before code emission")
         .flag();
     group.add_argument("-S")
-        .help("Directs it to perform lexing, parsing, assembly generation, and ASM file, but stop before object file")
+        .help("Directs it to run the lexer and parser, TAC generation, assembly generation, and ASM file, but stop before object file")
         .flag();
     group.add_argument("-c")
-        .help("Directs it to perform lexing, parsing, assembly generation, ASM file, and Object file, but stop before linker")
+        .help("Directs it to run the lexer and parser, TAC generation, assembly generation, ASM file, and Object file, but stop before linker")
         .flag();
 
     program.add_description(std::string("Cool C Compiler v") + VERSION + ". Small C compiler written in C++");
     program.add_epilog("MIT License\nCopyright © 2026-2027 Bontoux Nathanaël");
 }
 
-
 enum class StageType {
-    Lexer, Parser, Codegen, Assembly, Object, Link 
+    Lexer, Parser, Tac, Codegen, Assembly, Object, Link 
 };
+
+// MARK: Files
 
 namespace fs = std::filesystem;
 
@@ -141,6 +148,7 @@ int main(int argc, char* argv[]) {
     StageType endStage = StageType::Link;
     if (arg_parser.get<bool>("--lex"))           endStage = StageType::Lexer;
     else if (arg_parser.get<bool>("--parse"))    endStage = StageType::Parser;
+    else if (arg_parser.get<bool>("--tac"))      endStage = StageType::Tac;
     else if (arg_parser.get<bool>("--code-gen")) endStage = StageType::Codegen;
     else if (arg_parser.get<bool>("-S"))         endStage = StageType::Assembly;
     else if (arg_parser.get<bool>("-c"))         endStage = StageType::Object;
@@ -186,11 +194,27 @@ int main(int argc, char* argv[]) {
         }
         if (endStage == StageType::Parser) return EXIT_SUCCESS;
 
+        // TAC
+        TacGenerator tac = TacGenerator();
+        TacProgram tacProgram = tac.generate(program);
+
+        if (debug) {
+            std::cout << "TAC program generated" << std::endl;
+        }
+        if (endStage == StageType::Tac) return EXIT_SUCCESS;
+
         // Codegen
-        AsmProgram asmProgram = AsmFromC(program);
+        AsmProgram asmProgram = ARM64FromTAC(tacProgram);
+        // First pass -> pseudo (in place)
+        totalPass(asmProgram);
+
+        if (debug) {
+            std::cout << "All passes done" << std::endl;
+        }
         if (endStage == StageType::Codegen) return EXIT_SUCCESS;
 
-        // Assembly
+
+        // Assembly file
         {
             std::ofstream out(paths.asmFile);
             CodeEmitter emitter(out);

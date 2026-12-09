@@ -4,9 +4,11 @@ A C Compiler for ARM64 on MacOS written in C++.
 
 ## Status and features
 
+### Features
+
 - [x] `main` function
 - [x] `return` keyword with and int litteral
-- [ ] Unary operators (`-`, `~`, ...)
+- [x] Unary operators (`-`, `~`, ...)
 - [ ] Binary operators (`+`, `-`, ...)
 - [ ] Logical operators
 - [ ] Local variables
@@ -15,6 +17,14 @@ A C Compiler for ARM64 on MacOS written in C++.
 - [ ] Functions
 - [ ] Other types than `int`(`float`, `char`)
 - [ ] Pointers and arrays
+
+### Status
+
+I'm currently working adding binary operators, and adding optimisations the the fix-up pass
+
+### Known issues
+
+- The return value of the `main` function is cap between 0 and 255 (like for GCC and Clang)
 
 ## Requirements
 
@@ -25,11 +35,17 @@ MacOS on Apple Silicon (M1 or newer) device is needed with the Xcode Command Lin
 To build from source `git clone https://github.com/nathabon/ccc.git`, run `make`. Other make rules (`translate-gcc`) are used to compare the `.s` file with the one by GCC. 
 
 ```bash
-make                                   # build ccc
-make translate-gcc                     # test/main.c -> test/main.gcc.s
-make translate-gcc CFILE=test/foo.c    # another file
+make                                # build ccc
+make translate-gcc                  # test/main.c -> test/main.gcc.s
+make translate-gcc CFILE=test/foo.c # another file
 ```
-The C++ standard is c++20, and [argparse](https://github.com/p-ranav/argparse) is needed to parse the arguments. 
+The C++ standard is c++20
+
+### Dependencies
+
+They already are in the folder, but if you want the source, or to update them :
+- [argparse](https://github.com/p-ranav/argparse) to parse the arguments
+- [doctest](https://github.com/doctest/doctest) to make [test units](#test-units)
 
 ### Test units
 
@@ -62,7 +78,7 @@ make test-lexer
 The usage is similar to GCC and Clang : `./ccc file.c` to compile, `./ccc file.c -o output`. 
 
 ```
-Usage: ccc [--help] [-o VAR] [-arch VAR] [--debug] [--save-temps] [[--lex]|[--parse]|[--code-gen]|[-S]|[-c]] files
+Usage: ccc [--help] [-o VAR] [-arch VAR] [--debug] [--save-temps] [[--lex]|[--parse]|[--tac]|[--code-gen]|[-S]|[-c]] files
 
 Cool C Compiler. Small C compiler written in C++
 
@@ -77,6 +93,7 @@ Optional arguments:
   --save-temps  Save .s and .o files to the current folder 
   --lex         Directs it to run the lexer, but stop before parsing 
   --parse       Directs it to run the lexer and parser, but stop before assembly generation 
+  --tac         Directs it to run the lexer and parser, but stop before TAC generation
   --code-gen    Directs it to perform lexing, parsing, and assembly generation, but stop before code emission 
   -S            Directs it to perform lexing, parsing, assembly generation, and ASM file, but stop before object file 
   -c            Directs it to perform lexing, parsing, assembly generation, ASM file, and Object file, but stop before linker 
@@ -87,9 +104,9 @@ Copyright © 2026-2027 Bontoux Nathanaël
 
 ## How it works
 
-I followed the usual compiler pipeline : lexer, parser, C AST, assembly AST, emitter, then the assembler and linker. 
+I followed the usual compiler pipeline : lexer, parser, C AST, TAC, assembly AST, 3 assembly passes, emitter, then the assembler and linker. 
 
-See [C PCRE Syntax](#c-pcre-syntax), [C Formal Grammar](#c-formal-grammar) and [Assembly Grammar](#assembly-grammar) for the more informations. 
+See [C PCRE Syntax](#c-pcre-syntax), [C Formal Grammar](#c-formal-grammar), [Three-Adress Code](#three-adress-code), [Assembly Grammar](#assembly-grammar) for more informations. 
 
 ### C PCRE Syntax
 
@@ -105,29 +122,50 @@ This is the first step, the tokenizer. It's used to check if the syntax of the C
 | int Keyword | `int\b` |
 | return Keyword | `return\b` |
 
+The full implementation is in [lexer.hpp](/include/lexer.hpp)
+
 There are others token, that are self explanatory : `(`, `)`, `{`, `}`
 
 ### C Formal Grammar
 
 This is the second step, the parser. It's used to check if every tokens are is the right place, that there is no missing semicolon or brace, that expressions are correctly formatted... It's small for now, and will expand in the future. 
 
+The full implementation is in [parser.hpp](/include/parser.hpp)
+
 ```ebnf
 <program> ::= <function>
 <function> ::= "int" <identifier> "(" "void" ")" "{" <statement> "}"
 <statement> ::= "return" <exp> ";"
-<exp> ::= <int>
+<exp> ::= <int> | <unop> <exp> | "(" <exp> ")"
+<unop> ::= "-" | "~"
 <identifier> ::= ? An identifier token ?
 <int> ::= ? A constant token ?
 ```
 
+### Three-Adress Code
+
+This step is to translate from the C grammar to the Assembly grammar. It is used to make compatibility with other assembly architectures easier. 
+
+The full implementation is in [tac.hpp](/include/tac.hpp)
+
+```
+program = Program(function_definition* functions)
+function_definition = Function(identifier name, instruction* instructions)
+instruction = Return(value) | Unary(unary_operator, value src, Var(identifier) dst)
+value = Constant(int) | Var(identifier)
+unary_operator = Complement | Negate
+```
+
 ### Assembly Grammar
+
+The full implementation for ARM64 is in [ast.hpp](/include/backend/arm64/ast.hpp)
 
 ```ASDL
 program = Program(function_definition* functions)
 function_definition = Function(identifier name, instruction* instructions)
-instruction = Mov(location src, operand dst) | Ret
-location = Register | Pseudo
-operand = Imm(int) | Register | Pseudo
+instruction = Mov(location src, operand dst) | Unary(unary_operator, location dst, operand src) | Load(location dst, Mem src) | Store(location src, Mem dst)
+location = Register | Pseudo | Mem
+operand = Imm(int) | Register | Pseudo | Mem
 ```
 
 ## Roadmap

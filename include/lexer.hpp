@@ -30,6 +30,10 @@ enum TokenType {
     SymParenthesisClose,
     SymBraceOpen,
     SymBraceClose,
+
+    ArithmeticBitwise, 
+    ArithmeticMinus,
+    ArithmeticDecrement,
 };
 
 std::ostream& operator<< (std::ostream& stream, TokenType tt);
@@ -40,7 +44,7 @@ struct TokenReg {
     std::regex rgx;
     bool isKeyword;
 
-    TokenReg(TokenType _id, std::string _rgx, bool _isKeyword = true);
+    TokenReg(TokenType _id, std::string _rgx, bool _isKeyword = false);
 
     inline bool matches(std::string str) const {
         return std::regex_match(str, rgx);
@@ -50,19 +54,23 @@ struct TokenReg {
 };
 
 inline std::vector<TokenReg> TOKENS = {
-    {TokenType::Identifier,         "[a-zA-Z_]\\w*\\b", false},
+    {TokenType::Identifier,         "[a-zA-Z_]\\w*\\b",},
 
-    {TokenType::LitInt,             "[0-9]+\\b", false},
+    {TokenType::LitInt,             "[0-9]+\\b",},
 
-    {TokenType::KeyInt,             "int\\b"},
-    {TokenType::KeyVoid,            "void\\b"},
-    {TokenType::KeyReturn,          "return\\b"},
+    {TokenType::KeyInt,             "int\\b", true},
+    {TokenType::KeyVoid,            "void\\b", true},
+    {TokenType::KeyReturn,          "return\\b", true},
     
-    {TokenType::SymSemi,             ";", false},
-    {TokenType::SymParenthesisOpen, "\\(", false},
-    {TokenType::SymParenthesisClose, "\\)", false},
-    {TokenType::SymBraceOpen,        "\\{", false},
-    {TokenType::SymBraceClose,       "\\}", false},  
+    {TokenType::SymSemi,             ";",},
+    {TokenType::SymParenthesisOpen, "\\(",},
+    {TokenType::SymParenthesisClose, "\\)"},
+    {TokenType::SymBraceOpen,        "\\{",},
+    {TokenType::SymBraceClose,       "\\}",},  
+
+    {TokenType::ArithmeticBitwise,   "~"},
+    {TokenType::ArithmeticMinus,     "-"},
+    {TokenType::ArithmeticDecrement, "--"},
 };
 
 // MARK: Token

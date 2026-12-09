@@ -15,7 +15,8 @@ std::ostream& operator<< (std::ostream& stream, TokenType tt) {
         "ID",
         "Int Lit", "Char Lit", "String Lit",
         "void Key", "int key", "return key",
-        "Semi ;", "Parenthesis open (", "Parenthesis close )", "Brace open {", "Brace close }" 
+        "Semi ;", "Parenthesis open (", "Parenthesis close )", "Brace open {", "Brace close }",
+        "Bitwise ~", "Minus -", "Decrement --",
     };
     return stream << nameTT[tt];
 }
@@ -35,8 +36,6 @@ std::optional<std::smatch> TokenReg::matchesMax(const std::string& str) const {
 
 // MARK: Tokenizer
 Tokenizer::Tokenizer(std::vector<TokenReg> _tokens) : tokens(_tokens) { }
-
-
 
 std::optional<Token> Tokenizer::matchesAnyToken(const std::string& str) {
     for (const TokenReg& token : tokens) {
@@ -84,8 +83,7 @@ std::vector<Token> Tokenizer::tokenize(std::string str) {
 
         // no token found
         if (!std::get<0>(match).has_value()) {
-            std::cerr << "Wrong syntax\n" << str << std::endl;
-            throw EXIT_FAILURE;
+            throw std::runtime_error("Wrong syntax here: " + str.substr(0, str.find_first_of(" \b;")));
         }
 
         Token token = std::get<0>(match).value();

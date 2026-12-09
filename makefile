@@ -12,8 +12,8 @@ BIN = bin
 TEST = test
 
 
-FILES = $(wildcard $(SRC)/*.cpp)
-HEADERS = $(wildcard $(INC)/*.hpp)
+FILES = $(wildcard $(SRC)/*.cpp) $(wildcard $(SRC)/backend/*.cpp) $(wildcard $(SRC)/backend/*/*.cpp)
+HEADERS = $(wildcard $(INC)*.hpp) $(wildcard $(SRC)/backend/*.hpp) $(wildcard $(SRC)/backend/*/*.hpp)
 OBJECTS = $(patsubst $(SRC)/%.cpp,$(BIN)/%.o,$(FILES))
 
 
