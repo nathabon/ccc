@@ -22,6 +22,16 @@ void print(const Binary& b) {
     print(*b.left); std::cout << (int)b.op; print(*b.right);
 }
 
+void print(const Factor& f) {
+    std::visit(overloaded{
+        [](const auto& e) { print(e); },
+    }, f.node);
+}
+
+void print(const std::unique_ptr<Factor>& f) {
+    print(*f);
+}
+
 void print(const Expr& e) {
     std::visit(overloaded{
         [](const auto& e) { print(e); },
@@ -40,6 +50,7 @@ void print(const Program& p) {
     std::cout << "}\n";
 }
 
+// <unop> ::= "-" | "~"
 std::optional<UnaryOp> toUnaryOp(TokenType t) {
     switch (t) {
         case TokenType::ArithmeticMinus:   return UnaryOp::Negate;
@@ -48,7 +59,19 @@ std::optional<UnaryOp> toUnaryOp(TokenType t) {
     }
 }
 
+// <binop> ::= "-" | "+" | "*" | "/" | "%"
+std::optional<BinaryOp> toBinaryOp(TokenType t) {
+    switch (t) {
+        case TokenType::ArithmeticPlus:     return BinaryOp::Add;
+        case TokenType::ArithmeticMinus:    return BinaryOp::Subtract;
+        case TokenType::ArithmeticMultiply: return BinaryOp::Multiply;
+        case TokenType::ArithmeticDivide:   return BinaryOp::Divide;
+        default:                            return std::nullopt;
+    }
+}
+
 // MARK: Parser
+
 // <program> ::= <function>
 Program Parser::parseProgram() {
     Function fn = parseFunction();
@@ -75,16 +98,16 @@ std::optional<T> Parser::tryOneOf(std::initializer_list<Alt<T>> alts) {
     const Token& next = tokens_[pos];
     for (const Alt<T>& alt : alts)
         if (alt.matches(next))
-            return alt.parse();            // decided: from here on, errors are real syntax errors
+            return alt.parse();
     return std::nullopt;
 }
 
-// Required version: nothing matched -> syntax error
+// nothing matched -> syntax error
 template <typename T>
 T Parser::oneOf(const std::string& what, std::initializer_list<Alt<T>> alts) {
     if (auto result = tryOneOf<T>(alts)) return std::move(*result);
 
-    const Token& t = peek();               // throws "unexpected end of input" at the end
+    const Token& t = peek();
     std::ostringstream msg;
     msg << "expected " << what << " but got " << t.type;
     throw std::runtime_error(msg.str());
@@ -106,8 +129,7 @@ Token Parser::expect(TokenType type) {
 Function Parser::parseFunction() {
     expect(TokenType::KeyInt);
     std::string name = *expect(TokenType::Identifier).value;
-    expectSeq(TokenType::SymParenthesisOpen, TokenType::KeyVoid,
-                TokenType::SymParenthesisClose, TokenType::SymBraceOpen);
+    expectSeq(TokenType::SymParenthesisOpen, TokenType::KeyVoid, TokenType::SymParenthesisClose, TokenType::SymBraceOpen);
     Stmt body = parseStatement();
     expect(TokenType::SymBraceClose);
     return Function{ std::move(name), std::move(body) };
@@ -121,28 +143,64 @@ Stmt Parser::parseStatement() {
     return Stmt{Return{std::move(exp)}};
 }
 
-// <exp> ::= <int> | <unop> <exp> | "(" <exp> ")"
-Expr Parser::parseExpr() {
-    return oneOf<Expr>("an expression", {
+
+// <exp> ::= <factor> | <exp> <binop> <exp>
+Expr Parser::parseExpr(int minimumPrecedence) {
+    Expr left{std::make_unique<Factor>(parseFactor())};
+
+    while (auto op = toBinaryOp(peek().type)) {
+        int precedence = (*op == BinaryOp::Multiply || *op == BinaryOp::Divide) ? 2 : 1;
+        if (precedence < minimumPrecedence)
+            break;
+
+        parseBinop();
+        Expr right = parseExpr(precedence + 1);
+        left = Expr{Binary{
+            *op,
+            std::make_unique<Expr>(std::move(left)),
+            std::make_unique<Expr>(std::move(right))
+        }};
+    }
+
+    return left;
+}
+
+// <factor> ::= <int> | <unop> <factor> | "(" <exp> ")"
+Factor Parser::parseFactor() {
+    return oneOf<Factor>("a factor", {
 
         // <int>
-        { [](const Token& t) { return t.type == TokenType::LitInt; },
-          [this] { return Expr{ Constant{ std::stoll(*advance().value) } }; } },
+        {
+            [](const Token& t) { return t.type == TokenType::LitInt; },
+            [this] { return Factor{Constant{std::stoll(*advance().value)}}; }
+        },
 
-        // <unop> <exp>
-        { [](const Token& t) { return toUnaryOp(t.type).has_value(); },
-          [this] {
-              UnaryOp op = *toUnaryOp(advance().type);
-              return Expr{ Unary{ op, std::make_unique<Expr>(parseExpr()) } };
-          } },
+        // <unop> <factor>
+        {
+            [](const Token& t) { return toUnaryOp(t.type).has_value(); },
+            [this] { return Factor{parseUnop()}; }
+        },
 
         // "(" <exp> ")"
-        { [](const Token& t) { return t.type == TokenType::SymParenthesisOpen; },
-          [this] {
-              advance();
-              Expr inner = parseExpr();
-              expect(TokenType::SymParenthesisClose);
-              return inner;                 // parentheses leave no node in the tree
-          } },
+        {
+            [](const Token& t) { return t.type == TokenType::SymParenthesisOpen; },
+            [this] {
+                advance();
+                Expr inner = parseExpr();
+                expect(TokenType::SymParenthesisClose);
+                return Factor{std::move(inner)};
+            }
+        },
     });
+}
+
+// <binop> ::= "-" | "+" | "*" | "/" | "%"
+BinaryOp Parser::parseBinop() {
+    return *toBinaryOp(advance().type);
+}
+
+// <unop> ::= "-" | "~"
+Unary Parser::parseUnop() {
+    UnaryOp op = *toUnaryOp(advance().type);
+    return Unary{op, std::make_unique<Factor>(parseFactor())};
 }

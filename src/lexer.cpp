@@ -16,7 +16,7 @@ std::ostream& operator<< (std::ostream& stream, TokenType tt) {
         "Int Lit", "Char Lit", "String Lit",
         "void Key", "int key", "return key",
         "Semi ;", "Parenthesis open (", "Parenthesis close )", "Brace open {", "Brace close }",
-        "Bitwise ~", "Minus -", "Decrement --",
+        "Bitwise ~", "Plus +", "Minus -", "Increment ++", "Decrement --", "Multiply *", "Divide /", "Percent %",
     };
     return stream << nameTT[tt];
 }

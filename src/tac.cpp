@@ -75,6 +75,14 @@ TacValue TacGenerator::gen(const Binary& binary) {
     return dst;
 }
 
+TacValue TacGenerator::gen(const Factor& factor) {
+    return std::visit([this](const auto& node) -> TacValue { return gen(node); }, factor.node);
+}
+
+TacValue TacGenerator::gen(const std::unique_ptr<Factor>& factor) {
+    return gen(*factor);
+}
+
 TacValue TacGenerator::gen(const Expr& expr) {
     return std::visit([this](const auto& e) -> TacValue{return gen(e);}, expr.node);
 }

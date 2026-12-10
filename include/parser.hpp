@@ -7,6 +7,11 @@
 #include <vector>
 #include <string>
 #include <variant>
+#include <functional>
+#include <initializer_list>
+#include <memory>
+#include <optional>
+#include <utility>
 
 #include "lexer.hpp"
 
@@ -20,17 +25,18 @@ enum class UnaryOp {
 };
 
 struct Expr;
+struct Factor;
 
-// TODO: change std::unique_ptr
 struct Unary {
     UnaryOp op;
-    std::unique_ptr<Expr> value;
+    std::unique_ptr<Factor> value;
 };
 
 enum class BinaryOp {
-    Add, Subtract, Multiply
+    Add, Subtract, Multiply, Divide, Remainder
 };
 
+// TODO: add Bitiwise and remainder
 struct Binary {
     BinaryOp op;
     std::unique_ptr<Expr> left;
@@ -38,7 +44,11 @@ struct Binary {
 };
 
 struct Expr {
-    std::variant<Constant, Unary, Binary> node;
+    std::variant<std::unique_ptr<Factor>, Binary> node;
+};
+
+struct Factor {
+    std::variant<Constant, Unary, Expr> node;
 };
 
 struct Return {
@@ -61,13 +71,22 @@ struct Program {
 template <class... Ts> struct overloaded : Ts... { using Ts::operator()...; };
 template <class... Ts> overloaded(Ts...) -> overloaded<Ts...>;
 
+void print(const Constant& c);
+void print(const Unary& u);
+void print(const Binary& b);
+void print(const Factor& f);
+void print(const std::unique_ptr<Factor>& f);
 void print(const Expr& e);
 void print(const Stmt& s);
 void print(const Program& p);
 
 
 // MARK: Parser
+
+// <unop> ::= "-" | "~"
 std::optional<UnaryOp> toUnaryOp(TokenType t);
+// <binop> ::= "-" | "+" | "*" | "/" | "%"
+std::optional<BinaryOp> toBinaryOp(TokenType t);
 
 template <typename T>
 struct Alt {
@@ -94,9 +113,6 @@ private:
     template <typename T> T oneOf(const std::string& what, std::initializer_list<Alt<T>> alts);
 
     Token expect(TokenType type);
-    // template <typename... Ts>
-    // void expect(Ts... types) { (expect(types), ...); }
-    // TODO: expect optional
 
     template <typename... Ts>
     void expectSeq(Ts... types) { (expect(types), ...); }
@@ -107,11 +123,17 @@ private:
     // <statement> ::= "return" <exp> ";"
     Stmt parseStatement();
 
-    // <exp> ::= <int> | <unop> <exp> | "(" <exp> ")"
-    Expr parseExpr();
+    // <exp> ::= <factor> | <exp> <binop> <exp>
+    Expr parseExpr(int minimumPrecedence = 0);
+
+    // <factor> ::= <int> | <unop> <factor> | "(" <exp> ")"
+    Factor parseFactor();
+
+    // <binop> ::= "-" | "+" | "*" | "/" | "%"
+    BinaryOp parseBinop();
 
     // <unop> ::= "-" | "~"
-    Unary parseUnary();
+    Unary parseUnop();
 
 };
 

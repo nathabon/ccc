@@ -32,8 +32,13 @@ enum TokenType {
     SymBraceClose,
 
     ArithmeticBitwise, 
+    ArithmeticPlus,
     ArithmeticMinus,
+    ArithmeticIncrement,
     ArithmeticDecrement,
+    ArithmeticMultiply,
+    ArithmeticDivide,
+    ArithmeticPercent
 };
 
 std::ostream& operator<< (std::ostream& stream, TokenType tt);
@@ -63,14 +68,19 @@ inline std::vector<TokenReg> TOKENS = {
     {TokenType::KeyReturn,          "return\\b", true},
     
     {TokenType::SymSemi,             ";",},
-    {TokenType::SymParenthesisOpen, "\\(",},
+    {TokenType::SymParenthesisOpen,  "\\(",},
     {TokenType::SymParenthesisClose, "\\)"},
     {TokenType::SymBraceOpen,        "\\{",},
     {TokenType::SymBraceClose,       "\\}",},  
 
     {TokenType::ArithmeticBitwise,   "~"},
+    {TokenType::ArithmeticPlus,      "\\+"},
     {TokenType::ArithmeticMinus,     "-"},
+    {TokenType::ArithmeticIncrement, "\\+\\+"},
     {TokenType::ArithmeticDecrement, "--"},
+    {TokenType::ArithmeticMultiply,  "\\*"},
+    {TokenType::ArithmeticDivide,    "/"},
+    {TokenType::ArithmeticPercent,   "%"},
 };
 
 // MARK: Token

@@ -125,6 +125,16 @@ CodeEmitter& CodeEmitter::operator<<(const AsmBinary& b) {
     case BinaryOp::Subtract:
         return *this << printInst("sub", b.dst, b.lhs, b.rhs) << "\n";
     
+    case BinaryOp::Multiply:
+        return *this << printInst("mul", b.dst, b.lhs, b.rhs) << "\n";
+
+    case BinaryOp::Divide:
+        return *this << printInst("sdiv", b.dst, b.lhs, b.rhs) << "\n";
+
+    // case BinaryOp::Remainder:
+    //     *this << 
+    //     return *this << printInst("mul", b.dst, b.lhs, b.rhs) << "\n";
+
     default:
         throw std::runtime_error("Binary operation not supported");
     }

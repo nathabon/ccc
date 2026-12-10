@@ -9,7 +9,9 @@ A C Compiler for ARM64 on MacOS written in C++.
 - [x] `main` function
 - [x] `return` keyword with and int litteral
 - [x] Unary operators (`-`, `~`, ...)
-- [ ] Binary operators (`+`, `-`, ...)
+- [x] Binary arithmetic operators (`+`, `-`, ...)
+- [ ] Binary bitwise operators (`&&`, `||`, ...)
+- [ ] Comparaisons (`<`, `>=`, ...)
 - [ ] Logical operators
 - [ ] Local variables
 - [ ] `if` statements
@@ -25,6 +27,8 @@ I'm currently working adding binary operators, and adding optimisations the the 
 ### Known issues
 
 - The return value of the `main` function is cap between 0 and 255 (like for GCC and Clang)
+- Bitwise operations are not implemented
+- Remaider symbol `%` is accepted during the lexer / parser, but is not implemented in the assembly translation
 
 ## Requirements
 
@@ -124,7 +128,7 @@ This is the first step, the tokenizer. It's used to check if the syntax of the C
 
 The full implementation is in [lexer.hpp](/include/lexer.hpp)
 
-There are others token, that are self explanatory : `(`, `)`, `{`, `}`
+There are others token, that are self explanatory : `(`, `)`, `{`, `}`, `+`, `-`...
 
 ### C Formal Grammar
 
@@ -136,10 +140,15 @@ The full implementation is in [parser.hpp](/include/parser.hpp)
 <program> ::= <function>
 <function> ::= "int" <identifier> "(" "void" ")" "{" <statement> "}"
 <statement> ::= "return" <exp> ";"
-<exp> ::= <int> | <unop> <exp> | "(" <exp> ")"
+<exp> ::= <factor> | <exp> <binop> <exp>
+<factor> ::= <int> | <unop> <factor> | "(" <exp> ")"
+
 <unop> ::= "-" | "~"
+<binop> ::= "-" | "+" | "*" | "/" | "%"
+
 <identifier> ::= ? An identifier token ?
 <int> ::= ? A constant token ?
+
 ```
 
 ### Three-Adress Code
@@ -151,9 +160,12 @@ The full implementation is in [tac.hpp](/include/tac.hpp)
 ```
 program = Program(function_definition* functions)
 function_definition = Function(identifier name, instruction* instructions)
-instruction = Return(value) | Unary(unary_operator, value src, Var(identifier) dst)
+instruction = 
+  | Return(value) 
+  | Unary(unary_operator, value src, Var(identifier) dst) | Binary(binary_operator, Var(identifier) dst, Var(identifier) lhs, Var(identifier) rhs)
 value = Constant(int) | Var(identifier)
 unary_operator = Complement | Negate
+binary_operator = Add | Substract | Divide
 ```
 
 ### Assembly Grammar
@@ -163,7 +175,10 @@ The full implementation for ARM64 is in [ast.hpp](/include/backend/arm64/ast.hpp
 ```ASDL
 program = Program(function_definition* functions)
 function_definition = Function(identifier name, instruction* instructions)
-instruction = Mov(location src, operand dst) | Unary(unary_operator, location dst, operand src) | Load(location dst, Mem src) | Store(location src, Mem dst)
+instruction = 
+  | Mov(location src, operand dst) 
+  | Load(location dst, Mem src) | Store(location src, Mem dst)
+  | Unary(unary_operator, location dst, operand src) | Binary(binary_operator, location dst, location lhs, location rhs) 
 location = Register | Pseudo | Mem
 operand = Imm(int) | Register | Pseudo | Mem
 ```

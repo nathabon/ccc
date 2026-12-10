@@ -19,7 +19,7 @@
 #include "backend/arm64/tacToAsm.hpp"
 #include "backend/arm64/asmPasses.hpp"
 #include "backend/arm64/codeEmitter.hpp"
-#define VERSION "0.0.1"
+#define VERSION "0.0.3"
 
 
 // MARK: parse_args

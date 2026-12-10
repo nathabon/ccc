@@ -81,13 +81,15 @@ private:
 
     TacVariable makeTemp();
 
-    TacValue gen(const Constant& c);
-    TacValue gen(const Unary& unary);
-    TacValue gen(const Binary& unary);
-    TacValue gen(const Expr& expr);
-    void     gen(const Return& ret);
-    void     gen(const Stmt& stmt);
-    TacFunction     gen(const Function& func);
+    TacValue    gen(const Constant& c);
+    TacValue    gen(const Unary& unary);
+    TacValue    gen(const Binary& unary);
+    TacValue    gen(const Factor& factor);
+    TacValue    gen(const std::unique_ptr<Factor>& factor);
+    TacValue    gen(const Expr& expr);
+    void        gen(const Return& ret);
+    void        gen(const Stmt& stmt);
+    TacFunction gen(const Function& func);
     
 
 public:

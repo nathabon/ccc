@@ -4,7 +4,7 @@ CXXFLAGS = -Wall -Wextra -std=c++20
 CPPFLAGS = -Iinclude
 
 GCC = gcc
-GCCFLAGS = -S -O -fno-asynchronous-unwind-tables -fcf-protection=none
+GCCFLAGS = -S -O -fno-asynchronous-unwind-tables -fcf-protection=none -fsanitize=address
 
 SRC = src
 INC = include
