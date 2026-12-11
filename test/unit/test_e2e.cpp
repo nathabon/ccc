@@ -38,16 +38,20 @@ int expectedCode(const std::string& stem) {
 TEST_CASE("valid programs compile and return the expected code") {
     for (const fs::path& file : cFilesIn("test/valid")) {
         const std::string name = file.stem().string();
-        SUBCASE(name.c_str()) {                       // the subcase is named after the file
+        SUBCASE(name.c_str()) {
             const fs::path exe = fs::temp_directory_path() / ("ccc_test_" + name);
 
-            RunResult build = run("./ccc " + file.string() + " -o " + exe.string());
-            REQUIRE(build.exited);
-            REQUIRE(build.code == 0);                 // stop here if the compiler failed
+            RunResult build = run("./ccc " + file.string() + " -o " + exe.string() + " --no-print");
+            CHECK(build.exited);
+            CHECK(build.code == 0);
 
-            RunResult result = run(exe);
-            CHECK(result.exited);
-            CHECK(result.code == expectedCode(name));
+            // Only execute if compilation succeeded.
+            if (build.exited && build.code == 0) {
+                RunResult result = run(exe);
+
+                CHECK(result.exited);
+                CHECK(result.code == expectedCode(name));
+            }
 
             fs::remove(exe);
         }
@@ -60,7 +64,7 @@ TEST_CASE("invalid programs are rejected") {
         SUBCASE(name.c_str()) {
             const fs::path out = fs::temp_directory_path() / ("ccc_test_" + name + ".s");
 
-            RunResult r = run("./ccc " + file.string() + " -S -o " + out.string());
+            RunResult r = run("./ccc " + file.string() + " -S -o " + out.string() + "  --no-print");
             CHECK(r.exited);
             CHECK(r.code != 0);
             CHECK_FALSE(fs::exists(out));
@@ -69,6 +73,3 @@ TEST_CASE("invalid programs are rejected") {
         }
     }
 }
-
-// TEST_CASE("known bug: example" * doctest::should_fail()) {
-// }

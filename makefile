@@ -12,8 +12,8 @@ BIN = bin
 TEST = test
 
 
-FILES = $(wildcard $(SRC)/*.cpp) $(wildcard $(SRC)/backend/*.cpp) $(wildcard $(SRC)/backend/*/*.cpp)
-HEADERS = $(wildcard $(INC)*.hpp) $(wildcard $(SRC)/backend/*.hpp) $(wildcard $(SRC)/backend/*/*.hpp)
+FILES   = $(shell find $(SRC) -name '*.cpp')
+HEADERS = $(shell find $(INC) -name '*.hpp')
 OBJECTS = $(patsubst $(SRC)/%.cpp,$(BIN)/%.o,$(FILES))
 
 
@@ -28,6 +28,7 @@ TEST_BIN = $(BIN)/test_runner
 
 
 # MARK: Build
+
 all: build
 
 build: $(TARGET)
@@ -35,7 +36,8 @@ build: $(TARGET)
 $(TARGET): $(OBJECTS)
 	$(CXX) $(CXXFLAGS) $^ -o $@
 
-$(BIN)/%.o: $(SRC)/%.cpp $(HEADERS) | $(BIN)
+$(BIN)/%.o: $(SRC)/%.cpp $(HEADERS)
+	@mkdir -p $(@D)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -c $< -o $@
 
 $(BIN):
@@ -72,10 +74,10 @@ $(BIN)/test:
 
 # MARK: Other
 clean:
-	rm -f $(OBJECTS) $(GCC_ASM)
+	rm -f $(OBJECTS) $(GCC_ASM) $(TEST_OBJECTS)
 
 fclean: clean
-	rm -f $(TARGET)
+	rm -f $(TARGET) $(TEST_BIN)
 
 re: fclean build
 

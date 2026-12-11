@@ -12,7 +12,13 @@ void fetchEachOperand(AsmMov& mov, F&& f) {
 }
 
 template <typename F>
-void fetchEachOperand(AsmRet&, F&& f) { }
+void fetchEachOperand(AsmRet&, F&&) { }
+
+template <typename F>
+void fetchEachOperand(AsmCmp& cmp, F&& f) {
+    f(cmp.lhs);
+    f(cmp.rhs);
+}
 
 template <typename F>
 void fetchEachOperand(AsmUnary& una, F&& f) {
@@ -28,14 +34,39 @@ void fetchEachOperand(AsmBinary& bin, F&& f) {
 }
 
 template <typename F>
-void fetchEachOperand(AsmLoad& load, F&& f) {
+void fetchEachOperand(AsmLoad&, F&&) {
     throw std::runtime_error("Load should not be here");
 }
 
 template <typename F>
-void fetchEachOperand(AsmStore& load, F&& f) {
-    throw std::runtime_error("Load should not be here");
+void fetchEachOperand(AsmStore&, F&&) {
+    throw std::runtime_error("Store should not be here");
 }
+
+template <typename F>
+void fetchEachOperand(AsmSetCond& cond, F&& f) {
+    f(cond.dst);
+}
+
+template <typename F>
+void fetchEachOperand(AsmBranchZero& branch, F&& f) {
+    f(branch.cond);
+}
+
+template <typename F>
+void fetchEachOperand(AsmBranchNZero& branch, F&& f) {
+    f(branch.cond);
+}
+
+template <typename F>
+void fetchEachOperand(AsmLabel&, F&&) { }
+
+template <typename F>
+void fetchEachOperand(AsmBranch&, F&&) { }
+
+template <typename F>
+void fetchEachOperand(AsmCondBranch&, F&&) { }
+
 
 template <typename F>
 void forEachOperand(AsmInstruction& inst, F&& f) {
@@ -49,7 +80,7 @@ void pseudoReplacementPass(AsmFunctionDefinition& func) {
     std::map<std::string, int> pseudoMap = {};
     int stack = 0;
     
-    for (int i = 0; i < func.instructions.size(); i++) {
+    for (int i = 0; i < (int)func.instructions.size(); i++) {
         AsmInstruction& inst = func.instructions[i];
         
         forEachOperand(inst, [&](auto& operand) -> void {
@@ -95,6 +126,20 @@ AsmRegister inReg(const AsmOperand& op, AsmRegister scratch, std::vector<AsmInst
     // If Imm, Mov first, then reg
     if (auto* i = std::get_if<AsmImm>(&op)) { 
         out.push_back(AsmMov{scratch, *i});  
+        return scratch; 
+    }
+
+    throw std::logic_error("pseudo in the second pass");
+}
+
+// TODO : add for those who need it
+AsmOperand inRegImm(const AsmOperand& op, AsmRegister scratch, std::vector<AsmInstruction>& out) {
+    // If Reg or Imm, good
+    if (auto* r = std::get_if<AsmRegister>(&op)) return *r;
+    if (auto* r = std::get_if<AsmImm>(&op)) return *r;
+    // If Mem, Load first, then reg
+    if (auto* m = std::get_if<AsmMem>(&op)) { 
+        out.push_back(AsmLoad{scratch, *m}); 
         return scratch; 
     }
 
@@ -158,16 +203,52 @@ void fixUp(const AsmBinary& b, std::vector<AsmInstruction>& out) {
     finishDst(dst, out);
 }
 
+// Comparaison needs .lhs = .rhs = Reg | Imm
+void fixUp(const AsmCmp& c, std::vector<AsmInstruction>& out) {
+    AsmRegister lhs = inReg(c.lhs, W9, out);
+    AsmRegister rhs = inReg(c.rhs, W10, out);
+
+    out.push_back(AsmCmp(lhs, rhs));
+}
+
+// SetCond zero needs .dst = Reg | Imm
+void fixUp(const AsmSetCond& c, std::vector<AsmInstruction>& out) {
+    DstPlan dst = dstReg(c.dst, W9);
+
+    out.push_back(AsmSetCond(c.cond, dst.reg));
+    finishDst(dst, out);
+}
+
+// Branch zero needs .cond = Reg | Imm
+void fixUp(const AsmBranchZero& b, std::vector<AsmInstruction>& out) {
+    AsmRegister cond = inReg(b.cond, W9, out);
+
+    out.push_back(AsmBranchZero(cond, b.target));
+}
+
+// Branch non zero needs .cond = Reg | Imm
+void fixUp(const AsmBranchNZero& b, std::vector<AsmInstruction>& out) {
+    AsmRegister cond = inReg(b.cond, W9, out);
+
+    out.push_back(AsmBranchNZero(cond, b.target));
+}
+
 // do nothing, already good
-void fixUp(const AsmRet& r,   std::vector<AsmInstruction>& out) { out.push_back(r); }
-void fixUp(const AsmLoad& l,  std::vector<AsmInstruction>& out) { out.push_back(l); }
-void fixUp(const AsmStore& s, std::vector<AsmInstruction>& out) { out.push_back(s); }
+
+void fixUp(const AsmRet& r,        std::vector<AsmInstruction>& out) { out.push_back(r); }
+void fixUp(const AsmLoad& l,       std::vector<AsmInstruction>& out) { out.push_back(l); }
+void fixUp(const AsmStore& s,      std::vector<AsmInstruction>& out) { out.push_back(s); }
+void fixUp(const AsmLabel& l,      std::vector<AsmInstruction>& out) { out.push_back(l); }
+void fixUp(const AsmBranch& b,     std::vector<AsmInstruction>& out) { out.push_back(b); }
+void fixUp(const AsmCondBranch& b, std::vector<AsmInstruction>& out) { out.push_back(b); }
 
 // replace instructions by the new ones
 void fixUpPass(AsmFunctionDefinition& func) {
     std::vector<AsmInstruction> out;
-    out.reserve(func.instructions.size() * 2); // suppose larger set
-    for (const AsmInstruction& inst : func.instructions) std::visit([&out](const auto& i) { fixUp(i, out); }, inst);
+    out.reserve(func.instructions.size() * 2);
+    for (const AsmInstruction& inst : func.instructions) 
+        std::visit([&out](const auto& i) { fixUp(i, out); }, inst);
+
     func.instructions = std::move(out);
 }
 
@@ -178,21 +259,18 @@ void fixUpPass(AsmProgram& program) {
 // MARK: Thrid pass
 
 void prologuePass(AsmFunctionDefinition& func) {
-    // int stackSize = (func.stackSize / 16 + (int)(func.stackSize % 16 == 0)) * 16;
     AsmInstruction prol{AsmBinary(BinaryOp::Subtract, SP, SP, AsmImm(func.stackSize))};
     AsmInstruction epil{AsmBinary(BinaryOp::Add, SP, SP, AsmImm(func.stackSize))};
 
     func.instructions.insert(func.instructions.begin(), prol);
 
     // insert before every Ret
-    for (int i = 0; i < func.instructions.size(); i++) {
-        if (auto* ret = std::get_if<AsmRet>(&func.instructions[i])) {
+    for (int i = 0; i < (int)func.instructions.size(); i++) {
+        if (std::get_if<AsmRet>(&func.instructions[i])) {
             func.instructions.insert(func.instructions.begin() + i, epil);
             i++;
         }
     }
-
-    // func.stackSize = stackSize;
 }
 
 void prologuePass(AsmProgram& prog) {

@@ -17,6 +17,7 @@ std::ostream& operator<< (std::ostream& stream, TokenType tt) {
         "void Key", "int key", "return key",
         "Semi ;", "Parenthesis open (", "Parenthesis close )", "Brace open {", "Brace close }",
         "Bitwise ~", "Plus +", "Minus -", "Increment ++", "Decrement --", "Multiply *", "Divide /", "Percent %",
+        "Not !", "And &&", "Or ||", "Equal ==", "Not equal !=", "Greater than >" "Less than <", "Greater or equal >=", "Less or equal <=", 
     };
     return stream << nameTT[tt];
 }
@@ -46,44 +47,47 @@ std::optional<Token> Tokenizer::matchesAnyToken(const std::string& str) {
     return std::nullopt;
 }
 
-std::tuple<std::optional<Token>, size_t> Tokenizer::findLonguestMatch(const std::string& str) {    
-    std::smatch mMatch;
-    std::smatch match;
+std::tuple<std::optional<Token>, size_t>
+Tokenizer::findLonguestMatch(const std::string& str) {
+    size_t maxLength = 0;
     std::optional<Token> token;
+
     for (const TokenReg& _token : tokens) {
-        std::optional<std::smatch> _match = _token.matchesMax(str);
+        auto match = _token.matchesMax(str);
 
-        if (_match.has_value()) {
-            match = _match.value();
+        if (!match.has_value()) continue;
 
-            if (match.length() == mMatch.length() && _token.isKeyword) { // prioritise keybord over identifier
-                mMatch = match;
-                token = Token{_token.id, match.str()};
-            } else if  (match.length() > mMatch.length()) {
-                mMatch = match;
-                token = Token{_token.id, match.str()};
-            }
+        size_t length = match->length();
+        // Ignore empty
+        if (length == 0)
+            continue;
+        if (length > maxLength ||
+            (length == maxLength && token.has_value() && _token.isKeyword)) {
+            maxLength = length;
+            token = Token{_token.id, match->str()};
         }
     }
 
-    return {token, mMatch.length()};
+    return {token, maxLength};
 }
 
 // TODO: add line and collumn
+// TODO: switch to index rather than the whole file
 std::vector<Token> Tokenizer::tokenize(std::string str) {
-    std::string espace = " \n\b";
+    std::string espace = " \t\n\r\f\v";
 
     std::vector<Token> tokens;
     while (!str.empty()) {
         // remove whitespaces and backlines
         str.erase(0, str.find_first_not_of(espace));
+        if (str.empty()) break;
 
         // find longuest token match
         std::tuple<std::optional<Token>, size_t> match(findLonguestMatch(str));
 
         // no token found
         if (!std::get<0>(match).has_value()) {
-            throw std::runtime_error("Wrong syntax here: " + str.substr(0, str.find_first_of(" \b;")));
+            throw std::runtime_error("Wrong syntax here: " + str.substr(0, str.find_first_of(espace)));
         }
 
         Token token = std::get<0>(match).value();

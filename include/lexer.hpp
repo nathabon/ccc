@@ -38,7 +38,17 @@ enum TokenType {
     ArithmeticDecrement,
     ArithmeticMultiply,
     ArithmeticDivide,
-    ArithmeticPercent
+    ArithmeticPercent,
+
+    LogicNot,
+    LogicAnd,
+    LogicOr,
+    LogicEqual,
+    LogicNotEqual,
+    LogicGreater,
+    LogicLess,
+    LogicGreaterEqual,
+    LogicLessEqual,
 };
 
 std::ostream& operator<< (std::ostream& stream, TokenType tt);
@@ -81,6 +91,16 @@ inline std::vector<TokenReg> TOKENS = {
     {TokenType::ArithmeticMultiply,  "\\*"},
     {TokenType::ArithmeticDivide,    "/"},
     {TokenType::ArithmeticPercent,   "%"},
+
+    {TokenType::LogicNot,          "!"},
+    {TokenType::LogicAnd,          "&&"},
+    {TokenType::LogicOr,           "\\|\\|"},
+    {TokenType::LogicEqual,        "=="},
+    {TokenType::LogicNotEqual,     "!="},
+    {TokenType::LogicGreater,      ">"},
+    {TokenType::LogicLess,         "<"},
+    {TokenType::LogicGreaterEqual, ">="},
+    {TokenType::LogicLessEqual,    "<="},
 };
 
 // MARK: Token

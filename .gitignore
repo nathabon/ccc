@@ -12,3 +12,5 @@ ccc
 # Ignore every files not in a subfolder of /test
 /test/*
 !/test/*/
+
+linux.sh

@@ -28,12 +28,10 @@ struct TacUnary {
     TacValue src;
 };
 
-// TODO: change name
 struct TacBinary {
     BinaryOp op;
     TacVariable dst;
-    TacValue src1;
-    TacValue src2;
+    TacValue left, right;
 };
 
 struct TacCopy {
@@ -45,7 +43,26 @@ struct TacLabel {
     std::string name;
 };
 
-using TacInstruction = std::variant<TacCopy, TacBinary, TacUnary, TacReturn>;
+struct TacJump {
+    std::string target;
+};
+
+struct TacJumpIfZero {
+    TacValue condition;
+    std::string target;
+};
+
+struct TacJumpIfNotZero {
+    TacValue condition;
+    std::string target;
+};
+
+using TacInstruction = std::variant<
+    TacReturn, 
+    TacCopy, 
+    TacBinary, TacUnary, 
+    TacLabel, TacJump, TacJumpIfZero, TacJumpIfNotZero
+>;
 
 
 struct TacFunction {
@@ -78,12 +95,17 @@ class TacGenerator {
 private:
     std::vector<TacInstruction> instructions = {};
     int tempCounter = 0;
+    int labelCounter = 0;
+
+    TacInstruction push(const TacInstruction& inst);
 
     TacVariable makeTemp();
 
     TacValue    gen(const Constant& c);
     TacValue    gen(const Unary& unary);
-    TacValue    gen(const Binary& unary);
+    TacValue    genAnd(const Expr& left, const Expr& right);
+    TacValue    genOr(const Expr& left, const Expr& right);
+    TacValue    gen(const Binary& binary);
     TacValue    gen(const Factor& factor);
     TacValue    gen(const std::unique_ptr<Factor>& factor);
     TacValue    gen(const Expr& expr);

@@ -2,6 +2,28 @@
 
 A C Compiler for ARM64 on MacOS written in C++.
 
+## Table of Contents
+
+* [Status and features](#status-and-features)
+  * [Features](#features)
+  * [What's working](#whats-working)
+  * [Status](#status)
+  * [Known issues](#known-issues)
+* [Usage](#usage)
+* [Requirements](#requirements)
+  * [Build](#build)
+  * [Dependencies](#dependencies)
+  * [Test units](#test-units)
+* [How it works](#how-it-works)
+  * [C PCRE Syntax](#c-pcre-syntax)
+  * [C Formal Grammar](#c-formal-grammar)
+  * [Three-Adress Code](#three-adress-code)
+  * [Assembly Grammar](#assembly-grammar)
+  * [Optimisations](#optimisations)
+* [Roadmap](#roadmap)
+* [Credits](#credits)
+* [License](#license)
+
 ## Status and features
 
 ### Features
@@ -10,9 +32,9 @@ A C Compiler for ARM64 on MacOS written in C++.
 - [x] `return` keyword with and int litteral
 - [x] Unary operators (`-`, `~`, ...)
 - [x] Binary arithmetic operators (`+`, `-`, ...)
-- [ ] Binary bitwise operators (`&&`, `||`, ...)
-- [ ] Comparaisons (`<`, `>=`, ...)
-- [ ] Logical operators
+- [x] Binary bitwise operators (`&&`, `||`, ...)
+- [x] Comparaisons (`<`, `>=`, ...)
+- [x] Logical operators
 - [ ] Local variables
 - [ ] `if` statements
 - [ ] Loops
@@ -20,15 +42,58 @@ A C Compiler for ARM64 on MacOS written in C++.
 - [ ] Other types than `int`(`float`, `char`)
 - [ ] Pointers and arrays
 
+### What's working ?
+
+Right now, a code like that is working
+```c
+int main(void) {
+  return (1*2 == 6) || (1 && 0);
+}
+```
+
+To see all what's working, see [valid tests](/test/valid).
+
 ### Status
 
-I'm currently working adding binary operators, and adding optimisations the the fix-up pass
+I'm currently working on adding local variables, and adding optimisations to the fix-up pass
 
 ### Known issues
 
 - The return value of the `main` function is cap between 0 and 255 (like for GCC and Clang)
-- Bitwise operations are not implemented
+- Bitwise operations (`~`) is not implemented
 - Remaider symbol `%` is accepted during the lexer / parser, but is not implemented in the assembly translation
+- Dividing by 0 return 1
+
+## Usage
+
+The usage is similar to GCC and Clang : `./ccc file.c` to compile, `./ccc file.c -o output`. 
+
+```
+Usage: ccc [--help] [-o VAR] [-arch VAR] [-target VAR] [--debug] [--no-print] [--save-temps] [[--lex]|[--parse]|[--tac]|[--code-gen]|[-S]|[-c]] files
+
+Cool C Compiler v0.0.3. Small C compiler written in C++
+
+Positional arguments:
+  files         
+
+Optional arguments:
+  -h, --help    shows help message and exits 
+  -o            Path of the output file 
+  -arch         Architecture of the output. [nargs=0..1] [default: "arm64"]
+  -target       Target of the output [nargs=0..1] [default: "arm64-macos"]
+  --debug       Show debug output 
+  --no-print    Removes all the outputs by the compiler, except for errors 
+  --save-temps  Save .s and .o files to the current folder 
+  --lex         Directs it to run the lexer, but stop before parsing 
+  --parse       Directs it to run the lexer and parser, but stop before assembly generation 
+  --tac         Directs it to run the lexer and parser, but stop before TAC generation 
+  --code-gen    Directs it to run the lexer and parser, TAC generation, and assembly generation, but stop before code emission 
+  -S            Directs it to run the lexer and parser, TAC generation, assembly generation, and ASM file, but stop before object file 
+  -c            Directs it to run the lexer and parser, TAC generation, assembly generation, ASM file, and Object file, but stop before linker 
+
+MIT License
+Copyright © 2026-2027 Bontoux Nathanaël
+```
 
 ## Requirements
 
@@ -77,35 +142,6 @@ make test-parser
 make test-lexer
 ```
 
-## Usage
-
-The usage is similar to GCC and Clang : `./ccc file.c` to compile, `./ccc file.c -o output`. 
-
-```
-Usage: ccc [--help] [-o VAR] [-arch VAR] [--debug] [--save-temps] [[--lex]|[--parse]|[--tac]|[--code-gen]|[-S]|[-c]] files
-
-Cool C Compiler. Small C compiler written in C++
-
-Positional arguments:
-  files         
-
-Optional arguments:
-  -h, --help    shows help message and exits 
-  -o            Path of the output file 
-  -arch         Architecture of the output. [nargs=0..1] [default: "arm64"]
-  --debug       Show debug output 
-  --save-temps  Save .s and .o files to the current folder 
-  --lex         Directs it to run the lexer, but stop before parsing 
-  --parse       Directs it to run the lexer and parser, but stop before assembly generation 
-  --tac         Directs it to run the lexer and parser, but stop before TAC generation
-  --code-gen    Directs it to perform lexing, parsing, and assembly generation, but stop before code emission 
-  -S            Directs it to perform lexing, parsing, assembly generation, and ASM file, but stop before object file 
-  -c            Directs it to perform lexing, parsing, assembly generation, ASM file, and Object file, but stop before linker 
-
-MIT License
-Copyright © 2026-2027 Bontoux Nathanaël
-```
-
 ## How it works
 
 I followed the usual compiler pipeline : lexer, parser, C AST, TAC, assembly AST, 3 assembly passes, emitter, then the assembler and linker. 
@@ -144,7 +180,7 @@ The full implementation is in [parser.hpp](/include/parser.hpp)
 <factor> ::= <int> | <unop> <factor> | "(" <exp> ")"
 
 <unop> ::= "-" | "~"
-<binop> ::= "-" | "+" | "*" | "/" | "%"
+<binop> ::= "-" | "+" | "*" | "/" | "%" | "&&" | "||" | "==" | "!=" | "<" | ">" | "<=" | ">="
 
 <identifier> ::= ? An identifier token ?
 <int> ::= ? A constant token ?
@@ -163,9 +199,13 @@ function_definition = Function(identifier name, instruction* instructions)
 instruction = 
   | Return(value) 
   | Unary(unary_operator, value src, Var(identifier) dst) | Binary(binary_operator, Var(identifier) dst, Var(identifier) lhs, Var(identifier) rhs)
+  | Label(identifier) | Jump(identifier) | JumpIfZero(value condition, identifier target) | JumpIfNotZero(value condition, identifier target)
 value = Constant(int) | Var(identifier)
-unary_operator = Complement | Negate
-binary_operator = Add | Substract | Divide
+unary_operator = Complement | Negate | Not
+binary_operator = 
+  | Add | Subtract | Multiply | Divide | Remainder
+  | And | Or
+  | Equal | NotEqual | GreaterThan | LessThan | GeaterOrEqual | LessOrEqual
 ```
 
 ### Assembly Grammar
@@ -176,12 +216,19 @@ The full implementation for ARM64 is in [ast.hpp](/include/backend/arm64/ast.hpp
 program = Program(function_definition* functions)
 function_definition = Function(identifier name, instruction* instructions)
 instruction = 
-  | Mov(location src, operand dst) 
-  | Load(location dst, Mem src) | Store(location src, Mem dst)
+  | Ret
+  | Mov(location src, operand dst) | Load(location dst, Mem src) | Store(location src, Mem dst)
   | Unary(unary_operator, location dst, operand src) | Binary(binary_operator, location dst, location lhs, location rhs) 
+  | Cmp(operand lhs, operand rhs) | SetCond(cond, location dst)
+  | Label(identifier) | Branch(identifier) | CondBranch(cond, identifier target) | BranchZero(operand cond, identifier target) | BranchNZero(operand cond, identifier target)
 location = Register | Pseudo | Mem
 operand = Imm(int) | Register | Pseudo | Mem
+cond = EQ | NE | LT | LE | GT | GE | LO | LS | HI | HS
 ```
+
+### Optimisations
+
+Right now there is none... In the future, constant folding and remove unnecessary Load / Store should be implemented. 
 
 ## Roadmap
 

@@ -1,10 +1,31 @@
 #include <iostream>
 
-#include "backend/arm64/ast.hpp"
 #include "tac.hpp"
+#include "backend/arm64/ast.hpp"
 #include "backend/arm64/tacToAsm.hpp"
 
 // MARK: ARM64Lowering
+
+AsmCond ARM64Lowering::fromTAC(const BinaryOp& op) {
+    switch (op)
+    {
+    case BinaryOp::Equal:         return AsmCond::EQ; 
+    case BinaryOp::NotEqual:      return AsmCond::NE; 
+    case BinaryOp::GreaterThan:   return AsmCond::GT; 
+    case BinaryOp::LessThan:      return AsmCond::LT; 
+    case BinaryOp::GeaterOrEqual: return AsmCond::GE; 
+    case BinaryOp::LessOrEqual:   return AsmCond::LE;
+    
+    default:
+        throw std::runtime_error("This binary operator not comp should not be here");
+    }
+}
+
+AsmInstruction ARM64Lowering::push(const AsmInstruction& inst) {
+    instructions_.push_back(inst);
+
+    return inst;
+}
 
 AsmImm ARM64Lowering::fromTAC(const TacConstant& c) {
     return AsmImm(c.value);
@@ -20,22 +41,59 @@ AsmOperand ARM64Lowering::fromTAC(const TacValue& v) {
         v);
 }
 
+void ARM64Lowering::fromTAC(const TacReturn& ret) {
+    AsmMov mov{ AsmRegister{ RegId::X0, RegWidth::W }, fromTAC(ret.value) };
+    push(mov);
+    push(AsmRet());
+}
+
+// TODO: add Not operator
 void ARM64Lowering::fromTAC(const TacUnary& u) {
-    instructions_.push_back(AsmInstruction(AsmUnary(u.op, fromTAC(u.dst), fromTAC(u.src))));
+    push(AsmUnary(u.op, fromTAC(u.dst), fromTAC(u.src)));
 }
 
 void ARM64Lowering::fromTAC(const TacBinary& b) {
-    instructions_.push_back(AsmInstruction(AsmBinary(b.op, fromTAC(b.dst), fromTAC(b.src1), fromTAC(b.src2))));
+    switch (b.op)
+    {
+    // Comparaisons
+    case BinaryOp::And:
+    case BinaryOp::Or:
+    case BinaryOp::Equal:
+    case BinaryOp::NotEqual:
+    case BinaryOp::GreaterThan:
+    case BinaryOp::LessThan:
+    case BinaryOp::GeaterOrEqual:
+    case BinaryOp::LessOrEqual:
+        push(AsmCmp(fromTAC(b.left), fromTAC(b.right)));
+        push(AsmSetCond(fromTAC(b.op), fromTAC(b.dst)));
+        break;
+    
+    default:
+       push(AsmBinary(b.op, fromTAC(b.dst), fromTAC(b.left), fromTAC(b.right)));
+    }
 }
 
 void ARM64Lowering::fromTAC(const TacCopy& c) {
-    instructions_.push_back(AsmInstruction(AsmMov{fromTAC(c.dst), fromTAC(c.src)}));
+    push(AsmMov(fromTAC(c.dst), fromTAC(c.src)));
 }
 
-void ARM64Lowering::fromTAC(const TacReturn& ret) {
-    AsmMov mov{ AsmRegister{ RegId::X0, RegWidth::W }, fromTAC(ret.value) };
-    instructions_.push_back(AsmInstruction(mov));
-    instructions_.push_back(AsmInstruction(AsmRet()));
+
+void ARM64Lowering::fromTAC(const TacLabel& l) {
+    push(AsmLabel(l.name));
+}
+
+void ARM64Lowering::fromTAC(const TacJump& l) {
+    push(AsmBranch(l.target));
+}
+
+void ARM64Lowering::fromTAC(const TacJumpIfZero& l) {
+    push(AsmBranchZero(fromTAC(l.condition), l.target));
+    // push(AsmBranch(l.target));
+}
+
+void ARM64Lowering::fromTAC(const TacJumpIfNotZero& l) {
+    push(AsmBranchNZero(fromTAC(l.condition), l.target));
+    // push(AsmBranch(l.target));
 }
 
 void ARM64Lowering::fromTAC(const TacInstruction& inst) {

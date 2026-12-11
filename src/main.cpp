@@ -1,3 +1,11 @@
+#ifdef __APPLE__
+#define ARCH_TARGET "arm64-macos"
+#endif
+
+#ifdef __linux__
+#define ARCH_TARGET "arm64-linux"
+#endif
+
 #include <fstream>
 #include <iostream>
 #include <sstream>
@@ -22,6 +30,8 @@
 #define VERSION "0.0.3"
 
 
+
+
 // MARK: parse_args
 void parse_args(argparse::ArgumentParser& program) {
     program.add_argument("files");
@@ -31,9 +41,16 @@ void parse_args(argparse::ArgumentParser& program) {
     program.add_argument("-arch")
         .help("Architecture of the output.")
         .default_value(std::string{"arm64"})
-        .choices("arm64", "x64", "x86");
+        .choices("arm64", "x86_64", "risc-v");
+    program.add_argument("-target")
+        .help("Target of the output")
+        .default_value(std::string(ARCH_TARGET))
+        .choices("arm64-macos", "arm64-linux");
     program.add_argument("--debug")
         .help("Show debug output")
+        .flag();
+    program.add_argument("--no-print")
+        .help("Removes all the outputs by the compiler, except for errors")
         .flag();
     program.add_argument("--save-temps")
         .help("Save .s and .o files to the current folder")
@@ -127,6 +144,18 @@ struct TempFileGuard {
     }
 };
 
+int assembleAndLink(OutputPaths paths, StageType endStage = StageType::Link) {
+    std::string oExe = "cc \"" + paths.asmFile.string() + "\" -o \"" + paths.finalFile.string() + "\"" + (endStage == StageType::Object ? "-c" : "");
+
+    if (system(oExe.c_str()) != 0) {
+        std::cerr << "failed" << std::endl;
+        return EXIT_FAILURE;
+    }
+
+    return EXIT_SUCCESS;
+}
+
+
 // MARK: main
 int main(int argc, char* argv[]) {
     // Arg parser
@@ -142,8 +171,11 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
-    std::cout << "Welcome to Cool C Compiler v" << VERSION << "! \n\n";
-    std::cout << "Compiling " << arg_parser.get("files") << std::endl;
+    if (!arg_parser.get<bool>("--no-print")) {
+        std::cout << "Welcome to Cool C Compiler v" << VERSION << "! \n\n";
+        std::cout << "Compiling " << arg_parser.get("files") << std::endl;
+    }
+    
 
     StageType endStage = StageType::Link;
     if (arg_parser.get<bool>("--lex"))           endStage = StageType::Lexer;
@@ -205,7 +237,6 @@ int main(int argc, char* argv[]) {
 
         // Codegen
         AsmProgram asmProgram = ARM64FromTAC(tacProgram);
-        // First pass -> pseudo (in place)
         totalPass(asmProgram);
 
         if (debug) {
@@ -217,19 +248,11 @@ int main(int argc, char* argv[]) {
         // Assembly file
         {
             std::ofstream out(paths.asmFile);
-            CodeEmitter emitter(out);
+            CodeEmitter emitter(out, arg_parser.get("-target") == "arm64-macos");
             emitter << asmProgram;
         }
         if (endStage == StageType::Assembly) return EXIT_SUCCESS;
-
-        // Object
-        std::string oBuild = "as \"" + paths.asmFile.string() + "\" -o \"" + paths.objectFile.string() + "\"";
-        system(oBuild.c_str());
-        if (endStage == StageType::Object) return EXIT_SUCCESS;
-
-        // Linker
-        std::string oExe = "ld \"" + paths.objectFile.string() + "\" -o \"" + paths.finalFile.string() + "\" -lSystem -syslibroot `xcrun -sdk macosx --show-sdk-path` -e _main -arch arm64";
-        system(oExe.c_str());
+        
 
     } catch (const std::exception& e) {
         std::cerr << "Compiling failed due to " << e.what() << std::endl;
@@ -241,5 +264,5 @@ int main(int argc, char* argv[]) {
         return EXIT_FAILURE;
     }
 
-    return EXIT_SUCCESS;
+    return assembleAndLink(paths, endStage);    
 }

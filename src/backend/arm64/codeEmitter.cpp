@@ -1,11 +1,13 @@
 #include <iostream>
+#include <utility>
 
 #include "backend/arm64/ast.hpp"
 #include "backend/arm64/codeEmitter.hpp"
 
 
-template <class... Ts>
-std::ostream& operator<<(std::ostream& out, const std::variant<Ts...>& v) {
+
+template <class T, class... Ts>
+std::ostream& operator<<(std::ostream& out, const std::variant<T, Ts...>& v) {
     std::visit([&out](const auto& val) { out << val; }, v);
     return out;
 }
@@ -62,7 +64,14 @@ std::string printInst(std::string inst, const _AsmReg& a, const _AsmReg& b, cons
 }
 
 
+
 template <class... Ts>
+CodeEmitter& CodeEmitter::add(Ts&&... insts) {
+    ((*this << std::forward<Ts>(insts)), ...);
+    return *this << "\n";
+}
+
+template <class T, class... Ts>
 CodeEmitter& CodeEmitter::operator<<(const std::variant<Ts...>& v) {
     std::visit([this](const auto& val) { *this << val; }, v);
     return *this;
@@ -78,67 +87,107 @@ CodeEmitter& CodeEmitter::operator<<(const AsmRegister& r) {
 }
 
 CodeEmitter& CodeEmitter::operator<<(const AsmImm& imm) {
-    return *this << '#' << imm.value;
+    return add("#", imm.value);
 }
 
 CodeEmitter& CodeEmitter::operator<<(const AsmPseudo& p) {
-    // throw std::runtime_error("pseudo-register '" + p.name + "' reached the emitter");
-    return *this << p.name;
+    throw std::runtime_error("pseudo-register '" + p.name + "' reached the emitter");
+    // return *this << p.name;
 }
 
 CodeEmitter& CodeEmitter::operator<<(const AsmMov& mov) {
-    return *this << printInst("mov", mov.dst, mov.src) << "\n";
+    return add(printInst("mov", mov.dst, mov.src));
 }
 
 CodeEmitter& CodeEmitter::operator<<(const AsmLoad& load) {
-    return *this << printInst("ldr", load.dst, load.src) << "\n";
+    return add(printInst("ldr", load.dst, load.src));
 }
 
 CodeEmitter& CodeEmitter::operator<<(const AsmStore& store) {
-    return *this << printInst("str", store.src, store.dst) << "\n";
+    return add(printInst("str", store.src, store.dst));
 }
 
 CodeEmitter& CodeEmitter::operator<<(const AsmRet&) {
-    return *this << "    ret\n";
+    return add("    ", "ret");
 }
 
 CodeEmitter& CodeEmitter::operator<<(const AsmUnary& u) {
     switch (u.op)
     {
     case UnaryOp::Negate:
-        return *this << "    neg " << u.dst << ", " << u.src << "\n";
+        return add(printInst("neg", u.dst, u.src));
 
     case UnaryOp::Bitwise:
-        return *this << "    mvn " << u.dst << ", " << u.src << "\n";
+        return add(printInst("mvn", u.dst, u.src));
     
     default:
         throw std::runtime_error("Unary operation not supported");
     }
 }
 
-CodeEmitter& CodeEmitter::operator<<(const AsmBinary& b) {
-    switch (b.op)
+std::string printInst(const BinaryOp& op) {
+    switch (op)
     {
-    case BinaryOp::Add:
-        return *this << printInst("add", b.dst, b.lhs, b.rhs) << "\n";
-
-    case BinaryOp::Subtract:
-        return *this << printInst("sub", b.dst, b.lhs, b.rhs) << "\n";
+    case BinaryOp::Add:      return "add";
+    case BinaryOp::Subtract: return "sub";
+    case BinaryOp::Multiply: return "mul";
+    case BinaryOp::Divide:   return "sdiv";
     
-    case BinaryOp::Multiply:
-        return *this << printInst("mul", b.dst, b.lhs, b.rhs) << "\n";
-
-    case BinaryOp::Divide:
-        return *this << printInst("sdiv", b.dst, b.lhs, b.rhs) << "\n";
-
-    // case BinaryOp::Remainder:
-    //     *this << 
-    //     return *this << printInst("mul", b.dst, b.lhs, b.rhs) << "\n";
-
     default:
         throw std::runtime_error("Binary operation not supported");
     }
 }
+
+CodeEmitter& CodeEmitter::operator<<(const AsmBinary& b) {
+    return add(printInst(printInst(b.op), b.dst, b.lhs, b.rhs));
+}
+
+CodeEmitter& CodeEmitter::operator<<(const AsmCmp& c) {
+    return add(printInst("cmp", c.lhs, c.rhs));
+}
+
+CodeEmitter& CodeEmitter::operator<<(const AsmLabel& l) {
+    return add("    ", labelPrefix_, l.name, ":");
+}
+
+CodeEmitter& CodeEmitter::operator<<(const AsmBranch& b) {
+    return add("    ", "b ", labelPrefix_, b.target);
+}
+
+std::ostream& operator<<(std::ostream& out, const AsmCond& c) {
+    switch (c)
+    {
+    case AsmCond::EQ: return out << "eq";
+    case AsmCond::NE: return out << "ne";
+    case AsmCond::LT: return out << "lt";
+    case AsmCond::LE: return out << "le";
+    case AsmCond::GT: return out << "gt";
+    case AsmCond::GE: return out << "ge";
+    
+    default:
+        throw std::runtime_error("Condition not supported");
+    }
+}
+
+
+CodeEmitter& CodeEmitter::operator<<(const AsmSetCond& c) {
+    return add("    ", "cset ", c.dst, ", ", c.cond);
+}
+
+CodeEmitter& CodeEmitter::operator<<(const AsmCondBranch& b) {
+    return add("    ", "b.", b.cond, " ", labelPrefix_, b.target);
+}
+
+CodeEmitter& CodeEmitter::operator<<(const AsmBranchZero& b) {
+    return add("    ", "cbz ", b.cond, ", ", labelPrefix_, b.target);
+}
+
+CodeEmitter& CodeEmitter::operator<<(const AsmBranchNZero& b) {
+    return add("    ", "cbnz ", b.cond, ", ", labelPrefix_, b.target);
+}
+
+
+// CodeEmitter* 
 
 CodeEmitter& CodeEmitter::operator<<(const AsmInstruction& instruction) {
     return std::visit([this](const auto& inst) -> CodeEmitter& { return *this << inst; }, instruction);
@@ -147,11 +196,16 @@ CodeEmitter& CodeEmitter::operator<<(const AsmInstruction& instruction) {
 CodeEmitter& CodeEmitter::operator<<(const AsmFunctionDefinition& func) {
     const std::string name = symbolPrefix_ + func.identifier;
     *this   << "    .globl " << name << '\n'
-            << "    .p2align 2\n"
-            << name << ":\n";
+            << "    .p2align 2\n";
+    if (!isMacOS) {
+        *this << ".type " << name << ", \%function\n";
+    }
+    *this   << name << ":\n";
     for (const AsmInstruction& instruction : func.instructions) {
         *this << instruction;
     }
+
+    if (!isMacOS) *this << ".size main, .-main\n";
     return *this;
 }
 
@@ -159,5 +213,7 @@ CodeEmitter& CodeEmitter::operator<<(const AsmProgram& program) {
     *this << "    .text\n";
     for (const AsmFunctionDefinition& func : program.functions)
         *this << func;
+    
+    if (!isMacOS) *this << ".section .note.GNU-stack,\"\",\%progbits\n";
     return *this;
 }

@@ -33,7 +33,9 @@ struct Unary {
 };
 
 enum class BinaryOp {
-    Add, Subtract, Multiply, Divide, Remainder
+    Add, Subtract, Multiply, Divide, Remainder, 
+    And, Or,
+    Equal, NotEqual, GreaterThan, LessThan, GeaterOrEqual, LessOrEqual
 };
 
 // TODO: add Bitiwise and remainder
@@ -72,6 +74,8 @@ template <class... Ts> struct overloaded : Ts... { using Ts::operator()...; };
 template <class... Ts> overloaded(Ts...) -> overloaded<Ts...>;
 
 void print(const Constant& c);
+void print(const UnaryOp& op);
+void print(const BinaryOp& op);
 void print(const Unary& u);
 void print(const Binary& b);
 void print(const Factor& f);
@@ -85,7 +89,7 @@ void print(const Program& p);
 
 // <unop> ::= "-" | "~"
 std::optional<UnaryOp> toUnaryOp(TokenType t);
-// <binop> ::= "-" | "+" | "*" | "/" | "%"
+// <binop> ::= "-" | "+" | "*" | "/" | "%" | "&&" | "||" | "==" | "!=" | "<" | ">" | "<=" | ">="
 std::optional<BinaryOp> toBinaryOp(TokenType t);
 
 template <typename T>
@@ -113,11 +117,12 @@ private:
     template <typename T> T oneOf(const std::string& what, std::initializer_list<Alt<T>> alts);
 
     Token expect(TokenType type);
+    bool accept(TokenType type);
 
     template <typename... Ts>
     void expectSeq(Ts... types) { (expect(types), ...); }
 
-    // <function> ::= "int" <identifier> "(" "void" ")" "{" <statement> "}"
+    // <function> ::= "int" <identifier> "(" [ "void" ] ")" "{" <statement> "}"
     Function parseFunction();
 
     // <statement> ::= "return" <exp> ";"
@@ -129,7 +134,7 @@ private:
     // <factor> ::= <int> | <unop> <factor> | "(" <exp> ")"
     Factor parseFactor();
 
-    // <binop> ::= "-" | "+" | "*" | "/" | "%"
+    // <binop> ::= "-" | "+" | "*" | "/" | "%" | "&&" | "||" | "==" | "!=" | "<" | ">" | "<=" | ">="
     BinaryOp parseBinop();
 
     // <unop> ::= "-" | "~"

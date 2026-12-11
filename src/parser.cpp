@@ -14,12 +14,24 @@ void print(const Constant& c) {
     std::cout << c.value;
 }
 
+void print(const UnaryOp& op) {
+    const std::vector<std::string> operators = {"-", "~", "!"};
+
+    std::cout << operators[(int)op];
+}
+
+void print(const BinaryOp& op) {
+    const std::vector<std::string> operators = {"+", "-", "*", "/", "%", "&&", "||", "==", "!=", ">", "<", ">=", "<="};
+
+    std::cout << operators[(int)op];
+}
+
 void print(const Unary& u) {
-    std::cout << (int)u.op; print(*u.value);
+    print(u.op); print(*u.value);
 }
 
 void print(const Binary& b) {
-    print(*b.left); std::cout << (int)b.op; print(*b.right);
+    print(*b.left); print(b.op); print(*b.right);
 }
 
 void print(const Factor& f) {
@@ -50,23 +62,34 @@ void print(const Program& p) {
     std::cout << "}\n";
 }
 
-// <unop> ::= "-" | "~"
+// <unop> ::= "-" | "~" | "!"
 std::optional<UnaryOp> toUnaryOp(TokenType t) {
     switch (t) {
         case TokenType::ArithmeticMinus:   return UnaryOp::Negate;
         case TokenType::ArithmeticBitwise: return UnaryOp::Bitwise;
+        case TokenType::LogicNot:          return UnaryOp::Not;
         default:                           return std::nullopt;
     }
 }
 
-// <binop> ::= "-" | "+" | "*" | "/" | "%"
+// <binop> ::= "-" | "+" | "*" | "/" | "%" | "&&" | "||" | "==" | "!=" | "<" | ">" | "<=" | ">="
 std::optional<BinaryOp> toBinaryOp(TokenType t) {
     switch (t) {
         case TokenType::ArithmeticPlus:     return BinaryOp::Add;
         case TokenType::ArithmeticMinus:    return BinaryOp::Subtract;
         case TokenType::ArithmeticMultiply: return BinaryOp::Multiply;
         case TokenType::ArithmeticDivide:   return BinaryOp::Divide;
-        default:                            return std::nullopt;
+
+        case TokenType::LogicAnd:          return BinaryOp::And;
+        case TokenType::LogicOr:           return BinaryOp::Or;
+        case TokenType::LogicEqual:        return BinaryOp::Equal;
+        case TokenType::LogicNotEqual:     return BinaryOp::NotEqual;
+        case TokenType::LogicGreater:      return BinaryOp::GreaterThan;
+        case TokenType::LogicLess:         return BinaryOp::LessThan;
+        case TokenType::LogicGreaterEqual: return BinaryOp::GeaterOrEqual;
+        case TokenType::LogicLessEqual:    return BinaryOp::LessOrEqual;
+
+        default:                           return std::nullopt;
     }
 }
 
@@ -124,12 +147,19 @@ Token Parser::expect(TokenType type) {
     return t;
 }
 
+bool Parser::accept(TokenType type) {
+    if (pos >= tokens_.size() || tokens_[pos].type != type) return false;
+    pos++;
+    return true;
+}
 
-// <function> ::= "int" <identifier> "(" "void" ")" "{" <statement> "}"
+// <function> ::= "int" <identifier> "(" [ "void" ] ")" "{" <statement> "}"
 Function Parser::parseFunction() {
     expect(TokenType::KeyInt);
     std::string name = *expect(TokenType::Identifier).value;
-    expectSeq(TokenType::SymParenthesisOpen, TokenType::KeyVoid, TokenType::SymParenthesisClose, TokenType::SymBraceOpen);
+    expect(TokenType::SymParenthesisOpen);
+    accept(TokenType::KeyVoid); // optional
+    expectSeq(TokenType::SymParenthesisClose, TokenType::SymBraceOpen);
     Stmt body = parseStatement();
     expect(TokenType::SymBraceClose);
     return Function{ std::move(name), std::move(body) };
@@ -143,13 +173,14 @@ Stmt Parser::parseStatement() {
     return Stmt{Return{std::move(exp)}};
 }
 
+static const int precedences[13] = {5, 5, 6, 6, 6, 2, 1, 3, 3, 4, 4, 4, 4};
 
 // <exp> ::= <factor> | <exp> <binop> <exp>
 Expr Parser::parseExpr(int minimumPrecedence) {
     Expr left{std::make_unique<Factor>(parseFactor())};
 
     while (auto op = toBinaryOp(peek().type)) {
-        int precedence = (*op == BinaryOp::Multiply || *op == BinaryOp::Divide) ? 2 : 1;
+        int precedence = precedences[(int)(*op)];
         if (precedence < minimumPrecedence)
             break;
 
@@ -194,7 +225,7 @@ Factor Parser::parseFactor() {
     });
 }
 
-// <binop> ::= "-" | "+" | "*" | "/" | "%"
+// <binop> ::= "-" | "+" | "*" | "/" | "%" | "&&" | "||" | "==" | "!=" | "<" | ">" | "<=" | ">="
 BinaryOp Parser::parseBinop() {
     return *toBinaryOp(advance().type);
 }
