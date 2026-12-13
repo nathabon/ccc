@@ -1,5 +1,6 @@
 int main() {
     int x = 5;
     int y = 3;
-    return x > y;
+    x += y * 2;
+    return x;
 }

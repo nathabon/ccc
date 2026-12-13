@@ -32,7 +32,10 @@ enum TokenType {
     SymBraceOpen,
     SymBraceClose,
 
-    ArithmeticBitwise, 
+    ArithmeticBitwiseNot,
+    ArithmeticBitwiseAnd,
+    ArithmeticBitwiseOr,
+    ArithmeticBitwiseXor,
     ArithmeticPlus,
     ArithmeticMinus,
     ArithmeticIncrement,
@@ -40,6 +43,18 @@ enum TokenType {
     ArithmeticMultiply,
     ArithmeticDivide,
     ArithmeticPercent,
+    ArithmeticShiftLeft,
+    ArithmeticShiftRight,
+    ArithmeticIBitwiseAnd,
+    ArithmeticIBitwiseOr,
+    ArithmeticIBitwiseXor,
+    ArithmeticIPlus,
+    ArithmeticIMinus,
+    ArithmeticIMultiply,
+    ArithmeticIDivide,
+    ArithmeticIPercent,
+    ArithmeticIShiftLeft,
+    ArithmeticIShiftRight,
 
     LogicNot,
     LogicAnd,
@@ -69,6 +84,8 @@ struct TokenReg {
     std::optional<std::smatch> matchesMax(const std::string& str) const;
 };
 
+// TODO:  add xor, <<, >>
+// TODO: add compound assignment for ^, |, &...
 inline std::vector<TokenReg> TOKENS = {
     {TokenType::Identifier,         "[a-zA-Z_]\\w*\\b",},
 
@@ -85,14 +102,29 @@ inline std::vector<TokenReg> TOKENS = {
     {TokenType::SymBraceOpen,        "\\{",},
     {TokenType::SymBraceClose,       "\\}",},  
 
-    {TokenType::ArithmeticBitwise,   "~"},
-    {TokenType::ArithmeticPlus,      "\\+"},
-    {TokenType::ArithmeticMinus,     "-"},
-    {TokenType::ArithmeticIncrement, "\\+\\+"},
-    {TokenType::ArithmeticDecrement, "--"},
-    {TokenType::ArithmeticMultiply,  "\\*"},
-    {TokenType::ArithmeticDivide,    "/"},
-    {TokenType::ArithmeticPercent,   "%"},
+    {TokenType::ArithmeticBitwiseNot,  "~"},
+    {TokenType::ArithmeticBitwiseAnd,  "&"},
+    {TokenType::ArithmeticBitwiseOr,   "\\|"},
+    {TokenType::ArithmeticBitwiseXor,  "\\^"},
+    {TokenType::ArithmeticPlus,        "\\+"},
+    {TokenType::ArithmeticMinus,       "-"},
+    // {TokenType::ArithmeticIncrement,   "\\+\\+"},
+    // {TokenType::ArithmeticDecrement,   "--"},
+    {TokenType::ArithmeticMultiply,    "\\*"},
+    {TokenType::ArithmeticDivide,      "/"},    
+    {TokenType::ArithmeticPercent,     "%"},
+    {TokenType::ArithmeticShiftLeft,   "<<"},
+    {TokenType::ArithmeticShiftRight,  ">>"},
+    {TokenType::ArithmeticIBitwiseAnd, "&="},
+    {TokenType::ArithmeticIBitwiseOr,  "\\|="},
+    {TokenType::ArithmeticIBitwiseXor, "\\^="},
+    {TokenType::ArithmeticIPlus,       "\\+="},
+    {TokenType::ArithmeticIMinus,      "-="}, 
+    {TokenType::ArithmeticIMultiply,   "\\*="},
+    {TokenType::ArithmeticIDivide,     "/="},
+    {TokenType::ArithmeticIPercent,    "%="},
+    {TokenType::ArithmeticIShiftLeft,  "<<="},
+    {TokenType::ArithmeticIShiftRight, ">>="},
 
     {TokenType::LogicNot,          "!"},
     {TokenType::LogicAnd,          "&&"},

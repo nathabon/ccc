@@ -23,7 +23,7 @@ std::ostream& operator<<(std::ostream& out, const AsmRegister& r) {
 
 // todo: deal with mode
 std::ostream& operator<<(std::ostream& out, const AsmMem& mem) {
-    return out << '[' << mem.base << ", #" << mem.offset << ']'; 
+    return out << '[' << mem.base << ", #" << mem.offset << ']';
 }
 
 std::ostream& operator<<(std::ostream& out, const AsmImm& imm) {
@@ -62,7 +62,6 @@ std::string printInst(std::string inst, const _AsmReg& a, const _AsmReg& b, cons
     std::visit([&out](const auto& operand) { out << operand; }, c);
     return out.str();
 }
-
 
 
 template <class... Ts>
@@ -114,10 +113,10 @@ CodeEmitter& CodeEmitter::operator<<(const AsmRet&) {
 CodeEmitter& CodeEmitter::operator<<(const AsmUnary& u) {
     switch (u.op)
     {
-    case UnaryOp::Negate:
+    case UnaryOp::Sub:
         return add(printInst("neg", u.dst, u.src));
 
-    case UnaryOp::Bitwise:
+    case UnaryOp::BitwiseNot:
         return add(printInst("mvn", u.dst, u.src));
     
     default:
@@ -128,10 +127,15 @@ CodeEmitter& CodeEmitter::operator<<(const AsmUnary& u) {
 std::string printInst(const BinaryOp& op) {
     switch (op)
     {
-    case BinaryOp::Add:      return "add";
-    case BinaryOp::Subtract: return "sub";
-    case BinaryOp::Multiply: return "mul";
-    case BinaryOp::Divide:   return "sdiv";
+    case BinaryOp::BitwiseAnd: return "and";
+    case BinaryOp::BitwiseOr:  return "orr";
+    case BinaryOp::BitwiseXor: return "eor";
+    case BinaryOp::Add:        return "add";
+    case BinaryOp::Subtract:   return "sub";
+    case BinaryOp::Multiply:   return "mul";
+    case BinaryOp::Divide:     return "sdiv";
+    case BinaryOp::ShiftLeft:  return "lsl";
+    case BinaryOp::ShiftRight: return "lsr";
     
     default:
         throw std::runtime_error("Binary operation not supported");

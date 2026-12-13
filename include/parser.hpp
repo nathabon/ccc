@@ -21,7 +21,7 @@ struct Constant {
 };
 
 enum class UnaryOp {
-    Negate, Bitwise, Not
+    Sub, BitwiseNot, Not,// Increment, Decrement
 };
 
 struct Expr;
@@ -31,8 +31,12 @@ struct Unary {
     std::unique_ptr<Expr> value;
 };
 
+// TODO: add i and, or...
 enum class BinaryOp {
-    Add, Subtract, Multiply, Divide, Remainder, 
+    BitwiseAnd, BitwiseOr, BitwiseXor,
+    IBitwiseAnd, IBitwiseOr, IBitwiseXor,
+    Add, Subtract, Multiply, Divide, Remainder, ShiftLeft, ShiftRight,
+    IAdd, ISubtract, IMultiply, IDivide, IRemainder, IShiftLeft, IShiftRight,
     And, Or,
     Equal, NotEqual, GreaterThan, LessThan, GeaterOrEqual, LessOrEqual,
     Assign
@@ -54,6 +58,7 @@ struct Var {
 struct VarAssign {
     std::unique_ptr<Expr> left;
     std::unique_ptr<Expr> right;
+    std::optional<BinaryOp> op;
 };
 
 struct VarDecl {
@@ -105,7 +110,14 @@ void print(const Program& p);
 
 // <unop> ::= "-" | "~"
 std::optional<UnaryOp> toUnaryOp(TokenType t);
-// <binop> ::= "-" | "+" | "*" | "/" | "%" | "&&" | "||" | "==" | "!=" | "<" | ">" | "<=" | ">="
+// <binop> ::= 
+// | "&" | "|" | "^"
+// | "&=" | "|=" | "^="
+// | "+" | "-" | "*" | "/" | "%" | "<<" | ">>"
+// | "+=" | "-=" | "*=" | "/=" | "%=" | "<<=" | ">>="
+// | "&&" | "||"
+// | "==" | "!=" | ">" | "<" | ">=" | "<="
+// | "="
 std::optional<BinaryOp> toBinaryOp(TokenType t);
 
 template <typename T>
@@ -153,7 +165,7 @@ private:
     // <exp> ::= <factor> | <exp> <binop> <exp>
     Expr parseExpr(int minimumPrecedence = 0);
 
-    // <factor> ::= <int> | <unop> <factor> | "(" <exp> ")" | <identifier>
+    // <factor> ::= <int> | <unop> <factor> | "(" <exp> ")" | <identifier> [<unop>]
     Factor parseFactor();
 
     // <identifier>
@@ -162,7 +174,7 @@ private:
     // <binop> ::= "-" | "+" | "*" | "/" | "%" | "&&" | "||" | "==" | "!=" | "<" | ">" | "<=" | ">="
     BinaryOp parseBinop();
 
-    // <unop> ::= "-" | "~"
+    // <unop> ::= "-" | "~" | "!" | "++" | "--"
     Unary parseUnop();
 
 };

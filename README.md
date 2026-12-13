@@ -1,6 +1,6 @@
 # Cool C Compiler
 
-A C Compiler for ARM64 on MacOS written in C++.
+A C Compiler for ARM64 written in C++.
 
 ## Table of Contents
 
@@ -32,7 +32,7 @@ A C Compiler for ARM64 on MacOS written in C++.
 - [x] `return` keyword with and int litteral
 - [x] Unary operators (`-`, `~`, ...)
 - [x] Binary arithmetic operators (`+`, `-`, ...)
-- [x] Binary bitwise operators (`&&`, `||`, ...)
+- [x] Binary bitwise operators (`&`, `|`, ...)
 - [x] Comparaisons (`<`, `>=`, ...)
 - [x] Logical operators
 - [x] Local variables
@@ -46,10 +46,13 @@ A C Compiler for ARM64 on MacOS written in C++.
 
 Right now, a code like that is working
 ```c
-int main(void) {
-  int x = 8;
-  int y = x + 6;
-  return (y == 6) || (1 && 0);
+int main() {
+  int a = 5;
+  int b = 3;
+  a += b * 2;
+  a ^= b | 1;
+  a <<= 1;
+  return (a > 10) && (b != 0);
 }
 ```
 
@@ -57,15 +60,12 @@ To see all what's working, see [valid tests](/test/valid).
 
 ### Status
 
-I'm currently working on adding local variables, and adding optimisations to the fix-up pass
+I'm currently working on adding if statements and conditional expressions, and adding optimisations to the fix-up pass
 
 ### Known issues
 
-- The return value of the `main` function is cap between 0 and 255 (like for GCC and Clang)
-- Bitwise operations (`~`) is not implemented
 - Remaider symbol `%` is accepted during the lexer / parser, but is not implemented in the assembly translation
 - Dividing by 0 return 1
-- 
 
 ## Usage
 
@@ -74,7 +74,7 @@ The usage is similar to GCC and Clang : `./ccc file.c` to compile, `./ccc file.c
 ```
 Usage: ccc [--help] [-o VAR] [-arch VAR] [-target VAR] [--debug] [--no-print] [--save-temps] [[--lex]|[--parse]|[--validate]|[--tac]|[--code-gen]|[-S]|[-c]] files
 
-Cool C Compiler v0.0.3. Small C compiler written in C++
+Cool C Compiler v0.0.5. Small C compiler written in C++
 
 Positional arguments:
   files         
@@ -90,10 +90,10 @@ Optional arguments:
   --lex         Directs it to run the lexer, but stop before parsing 
   --parse       Directs it to run the lexer and parser, but stop before semantic analysis 
   --validate    Directs it to run the lexer, parser and semantic analysis, but stop before TAC generation 
-  --tac         Directs it to run the lexer and parser, semantic analysis and TAC generation but stop before assembly generation 
-  --code-gen    Directs it to run the lexer and parser, semantic analysis, TAC generation, and assembly generation, but stop before code emission 
-  -S            Directs it to run the lexer and parser, semantic analysis, TAC generation, assembly generation, and ASM file, but stop before object file 
-  -c            Directs it to run the lexer and parser, semantic analysis, TAC generation, assembly generation, ASM file, and Object file, but stop before linker 
+  --tac         Directs it to run the lexer, parser, semantic analysis and TAC generation but stop before assembly generation 
+  --code-gen    Directs it to run the lexer, parser, semantic analysis, TAC generation, and assembly generation, but stop before code emission 
+  -S            Directs it to run the lexer, parser, semantic analysis, TAC generation, assembly generation, and ASM file, but stop before object file 
+  -c            Directs it to run the lexer, parser, semantic analysis, TAC generation, assembly generation, ASM file, and Object file, but stop before linker 
 
 MIT License
 Copyright © 2026-2027 Bontoux Nathanaël
@@ -186,8 +186,15 @@ The full implementation is in [parser.hpp](/include/parser.hpp)
 <exp> ::= <factor> | <exp> <binop> <exp>
 <factor> ::= <int> | <unop> <factor> | "(" <exp> ")" | <identifier>
 
-<unop> ::= "-" | "~"
-<binop> ::= "-" | "+" | "*" | "/" | "%" | "&&" | "||" | "==" | "!=" | "<" | ">" | "<=" | ">="
+<unop> ::= "-" | "~" | "!"
+<binop> ::= 
+  | "&" | "|" | "^"
+  | "&=" | "|=" | "^="
+  | "+" | "-" | "*" | "/" | "%" | "<<" | ">>"
+  | "+=" | "-=" | "*=" | "/=" | "%=" | "<<=" | ">>="
+  | "&&" | "||"
+  | "==" | "!=" | ">" | "<" | ">=" | "<="
+  | "="
 
 <identifier> ::= ? An identifier token ?
 <int> ::= ? A constant token ?
@@ -239,7 +246,7 @@ Right now there is none... In the future, constant folding and remove unnecessar
 
 ## Roadmap
 
-For now, I just want to be able to compile a small C program. I would also want to deal with pointers, but I know it's a big step. Also, being able to build it and make it work for other architectures than ARM64 (X86_64, RISC-V...) and other OS that MacOS would be great, but it's not my priority right now. 
+For now, I just want to be able to compile a small C program. I would also want to deal with pointers, but I know it's a big step. Also, being able to build it and make it work for other architectures than ARM64 (X86_64, RISC-V...) and other OS that MacOS and Linux would be great, but it's not my priority right now. 
 
 ## Credits
 

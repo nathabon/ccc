@@ -17,7 +17,8 @@ AsmCond ARM64Lowering::fromTAC(const BinaryOp& op) {
     case BinaryOp::LessOrEqual:   return AsmCond::LE;
     
     default:
-        throw std::runtime_error("This binary operator not comp should not be here");
+        print(op);
+        throw std::runtime_error("This binary operator not comparaison should not be here");
     }
 }
 

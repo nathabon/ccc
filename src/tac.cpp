@@ -82,7 +82,12 @@ TacValue TacGenerator::gen(const VarAssign& var) {
     if (Var* v_ = std::get_if<Var>(&var.left->node)) v = TacVariable(v_->name);
     else throw std::runtime_error("Expr should not be in left or var assign");
 
-    push(TacCopy(v, res));
+    // compound assignment
+    if (var.op.has_value()) {
+        push(TacBinary(var.op.value(), v, v, res));
+    } else {
+        push(TacCopy(v, res));
+    }
 
     return v;
 } 
@@ -90,6 +95,8 @@ TacValue TacGenerator::gen(const VarAssign& var) {
 TacValue TacGenerator::gen(const Var& var) {
     return TacVariable{var.name};
 }
+
+// TODO: make on func for both 
 
 TacValue TacGenerator::genAnd(const Expr& left, const Expr& right) {
     TacVariable result = makeTemp();

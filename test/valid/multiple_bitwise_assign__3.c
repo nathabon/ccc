@@ -1,0 +1,7 @@
+int main() {
+    int x = 5;
+    x |= 2;
+    x &= 7;
+    x ^= 4;
+    return x;
+}

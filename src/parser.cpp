@@ -15,13 +15,21 @@ void print(const Constant& c) {
 }
 
 void print(const UnaryOp& op) {
-    const std::vector<std::string> operators = {"-", "~", "!"};
+    const std::vector<std::string> operators = {"-", "~", "!", "++", "--"};
 
     std::cout << operators[(int)op];
 }
 
 void print(const BinaryOp& op) {
-    const std::vector<std::string> operators = {"+", "-", "*", "/", "%", "&&", "||", "==", "!=", ">", "<", ">=", "<=", "="};
+    const std::vector<std::string> operators = {
+        "&", "|", "^",
+        "&=", "|=", "^=",
+        "+", "-", "*", "/", "%", "<<", ">>",
+        "+=", "-=", "*=", "/=", "%=", "<<=", ">>=",
+        "&&", "||",
+        "==", "!=", ">", "<", ">=", "<=",
+        "="
+    };
 
     std::cout << operators[(int)op];
 }
@@ -47,7 +55,10 @@ void print(const VarDecl& v) {
 }
 
 void print(const VarAssign& v) {
-    print(*v.left); std::cout << " = "; print(*v.right);
+    print(*v.left);
+    if (v.op.has_value()) print(v.op.value());
+    else std::cout << " = ";
+    print(*v.right);
 }
 
 void print(const Expr& e) {
@@ -83,20 +94,47 @@ void print(const Program& p) {
 // <unop> ::= "-" | "~" | "!"
 std::optional<UnaryOp> toUnaryOp(TokenType t) {
     switch (t) {
-        case TokenType::ArithmeticMinus:   return UnaryOp::Negate;
-        case TokenType::ArithmeticBitwise: return UnaryOp::Bitwise;
+        case TokenType::ArithmeticMinus:   return UnaryOp::Sub;
+        case TokenType::ArithmeticBitwiseNot: return UnaryOp::BitwiseNot;
         case TokenType::LogicNot:          return UnaryOp::Not;
         default:                           return std::nullopt;
     }
 }
 
-// <binop> ::= "-" | "+" | "*" | "/" | "%" | "&&" | "||" | "==" | "!=" | "<" | ">" | "<=" | ">=" | "="
+// TODO: optimise with index rather than if
+
+// <binop> ::= 
+// | "&" | "|" | "^"
+// | "&=" | "|=" | "^="
+// | "+" | "-" | "*" | "/" | "%" | "<<" | ">>"
+// | "+=" | "-=" | "*=" | "/=" | "%=" | "<<=" | ">>="
+// | "&&" | "||"
+// | "==" | "!=" | ">" | "<" | ">=" | "<="
+// | "="
 std::optional<BinaryOp> toBinaryOp(TokenType t) {
     switch (t) {
-        case TokenType::ArithmeticPlus:     return BinaryOp::Add;
-        case TokenType::ArithmeticMinus:    return BinaryOp::Subtract;
-        case TokenType::ArithmeticMultiply: return BinaryOp::Multiply;
-        case TokenType::ArithmeticDivide:   return BinaryOp::Divide;
+        case TokenType::ArithmeticBitwiseAnd:  return BinaryOp::BitwiseAnd;
+        case TokenType::ArithmeticBitwiseOr:   return BinaryOp::BitwiseOr;
+        case TokenType::ArithmeticBitwiseXor:  return BinaryOp::BitwiseXor;
+
+        case TokenType::ArithmeticPlus:       return BinaryOp::Add;
+        case TokenType::ArithmeticMinus:      return BinaryOp::Subtract;
+        case TokenType::ArithmeticMultiply:   return BinaryOp::Multiply;
+        case TokenType::ArithmeticDivide:     return BinaryOp::Divide;
+        case TokenType::ArithmeticPercent:    return BinaryOp::Remainder;
+        case TokenType::ArithmeticShiftLeft:  return BinaryOp::ShiftLeft;
+        case TokenType::ArithmeticShiftRight: return BinaryOp::ShiftRight;
+
+        case TokenType::ArithmeticIBitwiseAnd: return BinaryOp::IBitwiseAnd;
+        case TokenType::ArithmeticIBitwiseOr:  return BinaryOp::IBitwiseOr;
+        case TokenType::ArithmeticIBitwiseXor: return BinaryOp::IBitwiseXor;
+        case TokenType::ArithmeticIPlus:       return BinaryOp::IAdd;
+        case TokenType::ArithmeticIMinus:      return BinaryOp::ISubtract;
+        case TokenType::ArithmeticIMultiply:   return BinaryOp::IMultiply;
+        case TokenType::ArithmeticIDivide:     return BinaryOp::IDivide;
+        case TokenType::ArithmeticIPercent:    return BinaryOp::IRemainder;
+        case TokenType::ArithmeticIShiftLeft:  return BinaryOp::IShiftLeft;
+        case TokenType::ArithmeticIShiftRight: return BinaryOp::IShiftRight;
 
         case TokenType::LogicAnd:          return BinaryOp::And;
         case TokenType::LogicOr:           return BinaryOp::Or;
@@ -111,6 +149,20 @@ std::optional<BinaryOp> toBinaryOp(TokenType t) {
 
         default:                           return std::nullopt;
     }
+}
+
+bool isBinaryOpAssign(const BinaryOp& op) {
+    const int bools[] = {
+        0, 0, 0,
+        1, 1, 1,
+        0, 0, 0, 0, 0, 0, 0,
+        1, 1, 1, 1, 1, 1, 1,
+        0, 0,
+        0, 0, 0, 0, 0, 0,
+        1
+    };
+
+    return (bool)(bools[(int)op]);
 }
 
 // MARK: Parser
@@ -262,11 +314,18 @@ Stmt Parser::parseStatement() {
     });
 }
 
-static const int precedences[] = {5, 5, 6, 6, 6, 2, 1, 3, 3, 4, 4, 4, 4, 0};
+static constexpr int precedences[] = {
+    6, 4, 5,                  // &, |, ^
+    1, 1, 1,                  // &=, |=, ^=
+    10, 10, 11, 11, 11, 9, 9, // +, -, *, /, %, <<, >>
+    1, 1, 1, 1, 1, 1, 1,      // compound assignments
+    3, 2,                     // &&, ||
+    7, 7, 8, 8, 8, 8,         // ==, !=, >, <, >=, <=
+    1                         // =
+};
 
 // <exp> ::= <factor> | <exp> <binop> <exp>
 Expr Parser::parseExpr(int minimumPrecedence) {
-    // TODO: why factor here ?
     Expr left{parseFactor()};
 
     while (auto op = toBinaryOp(peek().type)) {
@@ -274,13 +333,35 @@ Expr Parser::parseExpr(int minimumPrecedence) {
         if (precedence < minimumPrecedence)
             break;
 
-        // var assignment
-        if(op == BinaryOp::Assign) {
-            advance();
+        advance();
+        if(isBinaryOpAssign(*op)) {
             Expr right = parseExpr(precedence);
-            left = Expr(VarAssign(std::make_unique<Expr>(std::move(left)), std::make_unique<Expr>(std::move(right))));
+            std::optional<BinaryOp> op_ = std::nullopt;
+            switch (*op)
+            {
+                case BinaryOp::Assign: break;
+                case BinaryOp::IBitwiseAnd: op_ = BinaryOp::BitwiseAnd; break;
+                case BinaryOp::IBitwiseOr:  op_ = BinaryOp::BitwiseOr; break;
+                case BinaryOp::IBitwiseXor: op_ = BinaryOp::BitwiseXor; break;
+                case BinaryOp::IAdd:        op_ = BinaryOp::Add; break;
+                case BinaryOp::ISubtract:   op_ = BinaryOp::Subtract; break;
+                case BinaryOp::IMultiply:   op_ = BinaryOp::Multiply; break;
+                case BinaryOp::IDivide:     op_ = BinaryOp::Divide; break;
+                case BinaryOp::IRemainder:  op_ = BinaryOp::Remainder; break;
+                case BinaryOp::IShiftLeft:  op_ = BinaryOp::ShiftLeft; break;
+                case BinaryOp::IShiftRight: op_ = BinaryOp::ShiftRight; break;
+                
+                default: 
+                    throw std::runtime_error("Binary op should not be here");
+                
+            }
+
+            left = Expr(VarAssign(
+                std::make_unique<Expr>(std::move(left)), 
+                std::make_unique<Expr>(std::move(right)),
+                op_
+            ));
         } else {
-            parseBinop();
             Expr right = parseExpr(precedence + 1);
             left = Expr{Binary{
                 *op,

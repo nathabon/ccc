@@ -16,7 +16,8 @@ std::ostream& operator<< (std::ostream& stream, TokenType tt) {
         "Int Lit", "Char Lit", "String Lit",
         "void Key", "int key", "return key",
         "Semi ;", "Equal =", "Parenthesis open (", "Parenthesis close )", "Brace open {", "Brace close }",
-        "Bitwise ~", "Plus +", "Minus -", "Increment ++", "Decrement --", "Multiply *", "Divide /", "Percent %",
+        "BitwiseNot ~", "BitwiseAnd &", "BitwiseOr |", "BitwiseXor ^", "Plus +", "Minus -", "Increment ++", "Decrement --", "Multiply *", "Divide /", "Percent %", "Shift left <<", "Shift right",
+        "IBitwiseAnd &=", "IBitwiseOr |=", "IBitwiseXor ^=", "IPlus +=", "IMinus -=", "IMultiply *=", "IDivide /=", "IPercent %=", "IShift left <<=", "IShift right=",
         "Not !", "And &&", "Or ||", "Equal ==", "Not equal !=", "Greater than >" "Less than <", "Greater or equal >=", "Less or equal <=", 
     };
     return stream << nameTT[tt];

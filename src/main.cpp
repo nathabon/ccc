@@ -28,7 +28,7 @@
 #include "backend/arm64/tacToAsm.hpp"
 #include "backend/arm64/asmPasses.hpp"
 #include "backend/arm64/codeEmitter.hpp"
-#define VERSION "0.0.3"
+#define VERSION "0.0.5"
 
 
 
@@ -68,16 +68,16 @@ void parse_args(argparse::ArgumentParser& program) {
         .help("Directs it to run the lexer, parser and semantic analysis, but stop before TAC generation")
         .flag();
     group.add_argument("--tac")
-        .help("Directs it to run the lexer and parser, semantic analysis and TAC generation but stop before assembly generation")
+        .help("Directs it to run the lexer, parser, semantic analysis and TAC generation but stop before assembly generation")
         .flag();
     group.add_argument("--code-gen")
-        .help("Directs it to run the lexer and parser, semantic analysis, TAC generation, and assembly generation, but stop before code emission")
+        .help("Directs it to run the lexer, parser, semantic analysis, TAC generation, and assembly generation, but stop before code emission")
         .flag();
     group.add_argument("-S")
-        .help("Directs it to run the lexer and parser, semantic analysis, TAC generation, assembly generation, and ASM file, but stop before object file")
+        .help("Directs it to run the lexer, parser, semantic analysis, TAC generation, assembly generation, and ASM file, but stop before object file")
         .flag();
     group.add_argument("-c")
-        .help("Directs it to run the lexer and parser, semantic analysis, TAC generation, assembly generation, ASM file, and Object file, but stop before linker")
+        .help("Directs it to run the lexer , parser, semantic analysis, TAC generation, assembly generation, ASM file, and Object file, but stop before linker")
         .flag();
 
     program.add_description(std::string("Cool C Compiler v") + VERSION + ". Small C compiler written in C++");
@@ -213,7 +213,6 @@ int main(int argc, char* argv[]) {
         // Lexer
         Tokenizer tokenizer = Tokenizer(TOKENS);
         std::vector<Token> tokens = tokenizer.tokenize(str);
-
         if (debug) {
             std::cout << "Lexer finished : " << std::endl;
             for (const Token& token : tokens) std::cout << token << " - ";
@@ -224,7 +223,6 @@ int main(int argc, char* argv[]) {
         // Parser
         Parser parser = Parser(tokens);
         Program program = parser.parseProgram();
-
         if (debug) {
             std::cout << "Parser finished : " << std::endl;
             print(program);
@@ -241,7 +239,6 @@ int main(int argc, char* argv[]) {
         // TAC
         TacGenerator tac = TacGenerator();
         TacProgram tacProgram = tac.generate(program);
-
         if (debug) {
             std::cout << "TAC program generated" << std::endl;
         }
@@ -250,7 +247,6 @@ int main(int argc, char* argv[]) {
         // Codegen
         AsmProgram asmProgram = ARM64FromTAC(tacProgram);
         totalPass(asmProgram);
-
         if (debug) {
             std::cout << "All passes done" << std::endl;
         }
