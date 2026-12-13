@@ -17,7 +17,6 @@ struct TacVariable {
 
 using TacValue = std::variant<TacConstant, TacVariable>;
 
-
 struct TacReturn {
     TacValue value;
 };
@@ -103,16 +102,18 @@ private:
 
     TacValue    gen(const Constant& c);
     TacValue    gen(const Unary& unary);
+    TacValue    gen(const VarAssign& var);
+    TacValue    gen(const Var& var);
     TacValue    genAnd(const Expr& left, const Expr& right);
     TacValue    genOr(const Expr& left, const Expr& right);
     TacValue    gen(const Binary& binary);
-    TacValue    gen(const Factor& factor);
-    TacValue    gen(const std::unique_ptr<Factor>& factor);
     TacValue    gen(const Expr& expr);
+    void        gen(const Null&);
     void        gen(const Return& ret);
     void        gen(const Stmt& stmt);
+    void        gen(const VarDecl& var);
+    void        gen(const BlockItem& block);
     TacFunction gen(const Function& func);
-    
 
 public:
     TacGenerator() { };

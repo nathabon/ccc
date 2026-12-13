@@ -26,6 +26,7 @@ enum TokenType {
     KeyReturn,
 
     SymSemi,
+    SymEqual,
     SymParenthesisOpen,
     SymParenthesisClose,
     SymBraceOpen,
@@ -78,6 +79,7 @@ inline std::vector<TokenReg> TOKENS = {
     {TokenType::KeyReturn,          "return\\b", true},
     
     {TokenType::SymSemi,             ";",},
+    {TokenType::SymEqual,            "=",},
     {TokenType::SymParenthesisOpen,  "\\(",},
     {TokenType::SymParenthesisClose, "\\)"},
     {TokenType::SymBraceOpen,        "\\{",},

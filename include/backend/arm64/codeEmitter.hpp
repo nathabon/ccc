@@ -69,6 +69,4 @@ public:
     CodeEmitter& operator<<(const AsmProgram& program);
 };
 
-// TODO: function that does the 3
-
 #endif

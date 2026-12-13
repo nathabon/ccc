@@ -23,6 +23,7 @@
 #include "lexer.hpp"
 #include "parser.hpp"
 #include "tac.hpp"
+#include "semantic.hpp"
 
 #include "backend/arm64/tacToAsm.hpp"
 #include "backend/arm64/asmPasses.hpp"
@@ -61,19 +62,22 @@ void parse_args(argparse::ArgumentParser& program) {
         .help("Directs it to run the lexer, but stop before parsing")
         .flag();
     group.add_argument("--parse")
-        .help("Directs it to run the lexer and parser, but stop before assembly generation")
+        .help("Directs it to run the lexer and parser, but stop before semantic analysis")
+        .flag();
+    group.add_argument("--validate")
+        .help("Directs it to run the lexer, parser and semantic analysis, but stop before TAC generation")
         .flag();
     group.add_argument("--tac")
-        .help("Directs it to run the lexer and parser, but stop before TAC generation")
+        .help("Directs it to run the lexer and parser, semantic analysis and TAC generation but stop before assembly generation")
         .flag();
     group.add_argument("--code-gen")
-        .help("Directs it to run the lexer and parser, TAC generation, and assembly generation, but stop before code emission")
+        .help("Directs it to run the lexer and parser, semantic analysis, TAC generation, and assembly generation, but stop before code emission")
         .flag();
     group.add_argument("-S")
-        .help("Directs it to run the lexer and parser, TAC generation, assembly generation, and ASM file, but stop before object file")
+        .help("Directs it to run the lexer and parser, semantic analysis, TAC generation, assembly generation, and ASM file, but stop before object file")
         .flag();
     group.add_argument("-c")
-        .help("Directs it to run the lexer and parser, TAC generation, assembly generation, ASM file, and Object file, but stop before linker")
+        .help("Directs it to run the lexer and parser, semantic analysis, TAC generation, assembly generation, ASM file, and Object file, but stop before linker")
         .flag();
 
     program.add_description(std::string("Cool C Compiler v") + VERSION + ". Small C compiler written in C++");
@@ -81,7 +85,7 @@ void parse_args(argparse::ArgumentParser& program) {
 }
 
 enum class StageType {
-    Lexer, Parser, Tac, Codegen, Assembly, Object, Link 
+    Lexer, Parser, SemanticAnalysis, Tac, Codegen, Assembly, Object, Link 
 };
 
 // MARK: Files
@@ -180,6 +184,7 @@ int main(int argc, char* argv[]) {
     StageType endStage = StageType::Link;
     if (arg_parser.get<bool>("--lex"))           endStage = StageType::Lexer;
     else if (arg_parser.get<bool>("--parse"))    endStage = StageType::Parser;
+    else if (arg_parser.get<bool>("--validate"))    endStage = StageType::SemanticAnalysis;
     else if (arg_parser.get<bool>("--tac"))      endStage = StageType::Tac;
     else if (arg_parser.get<bool>("--code-gen")) endStage = StageType::Codegen;
     else if (arg_parser.get<bool>("-S"))         endStage = StageType::Assembly;
@@ -225,6 +230,13 @@ int main(int argc, char* argv[]) {
             print(program);
         }
         if (endStage == StageType::Parser) return EXIT_SUCCESS;
+
+        // Semantic analysis
+        semanticAnalysis(program);
+        if (debug) {
+            std::cout << "Analysis finished : " << std::endl;
+        }
+        if (endStage == StageType::SemanticAnalysis) return EXIT_SUCCESS;
 
         // TAC
         TacGenerator tac = TacGenerator();

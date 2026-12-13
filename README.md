@@ -10,7 +10,7 @@ A C Compiler for ARM64 on MacOS written in C++.
   * [Status](#status)
   * [Known issues](#known-issues)
 * [Usage](#usage)
-* [Requirements](#requirements)
+  * [Requirements](#requirements)
   * [Build](#build)
   * [Dependencies](#dependencies)
   * [Test units](#test-units)
@@ -35,7 +35,7 @@ A C Compiler for ARM64 on MacOS written in C++.
 - [x] Binary bitwise operators (`&&`, `||`, ...)
 - [x] Comparaisons (`<`, `>=`, ...)
 - [x] Logical operators
-- [ ] Local variables
+- [x] Local variables
 - [ ] `if` statements
 - [ ] Loops
 - [ ] Functions
@@ -47,7 +47,9 @@ A C Compiler for ARM64 on MacOS written in C++.
 Right now, a code like that is working
 ```c
 int main(void) {
-  return (1*2 == 6) || (1 && 0);
+  int x = 8;
+  int y = x + 6;
+  return (y == 6) || (1 && 0);
 }
 ```
 
@@ -63,13 +65,14 @@ I'm currently working on adding local variables, and adding optimisations to the
 - Bitwise operations (`~`) is not implemented
 - Remaider symbol `%` is accepted during the lexer / parser, but is not implemented in the assembly translation
 - Dividing by 0 return 1
+- 
 
 ## Usage
 
 The usage is similar to GCC and Clang : `./ccc file.c` to compile, `./ccc file.c -o output`. 
 
 ```
-Usage: ccc [--help] [-o VAR] [-arch VAR] [-target VAR] [--debug] [--no-print] [--save-temps] [[--lex]|[--parse]|[--tac]|[--code-gen]|[-S]|[-c]] files
+Usage: ccc [--help] [-o VAR] [-arch VAR] [-target VAR] [--debug] [--no-print] [--save-temps] [[--lex]|[--parse]|[--validate]|[--tac]|[--code-gen]|[-S]|[-c]] files
 
 Cool C Compiler v0.0.3. Small C compiler written in C++
 
@@ -85,17 +88,18 @@ Optional arguments:
   --no-print    Removes all the outputs by the compiler, except for errors 
   --save-temps  Save .s and .o files to the current folder 
   --lex         Directs it to run the lexer, but stop before parsing 
-  --parse       Directs it to run the lexer and parser, but stop before assembly generation 
-  --tac         Directs it to run the lexer and parser, but stop before TAC generation 
-  --code-gen    Directs it to run the lexer and parser, TAC generation, and assembly generation, but stop before code emission 
-  -S            Directs it to run the lexer and parser, TAC generation, assembly generation, and ASM file, but stop before object file 
-  -c            Directs it to run the lexer and parser, TAC generation, assembly generation, ASM file, and Object file, but stop before linker 
+  --parse       Directs it to run the lexer and parser, but stop before semantic analysis 
+  --validate    Directs it to run the lexer, parser and semantic analysis, but stop before TAC generation 
+  --tac         Directs it to run the lexer and parser, semantic analysis and TAC generation but stop before assembly generation 
+  --code-gen    Directs it to run the lexer and parser, semantic analysis, TAC generation, and assembly generation, but stop before code emission 
+  -S            Directs it to run the lexer and parser, semantic analysis, TAC generation, assembly generation, and ASM file, but stop before object file 
+  -c            Directs it to run the lexer and parser, semantic analysis, TAC generation, assembly generation, ASM file, and Object file, but stop before linker 
 
 MIT License
 Copyright © 2026-2027 Bontoux Nathanaël
 ```
 
-## Requirements
+### Requirements
 
 MacOS on Apple Silicon (M1 or newer) device is needed with the Xcode Command Line Tools `xcode-select --install`.
 
@@ -105,6 +109,7 @@ To build from source `git clone https://github.com/nathabon/ccc.git`, run `make`
 
 ```bash
 make                                # build ccc
+make re                             # delete all objects and build
 make translate-gcc                  # test/main.c -> test/main.gcc.s
 make translate-gcc CFILE=test/foo.c # another file
 ```
@@ -144,7 +149,7 @@ make test-lexer
 
 ## How it works
 
-I followed the usual compiler pipeline : lexer, parser, C AST, TAC, assembly AST, 3 assembly passes, emitter, then the assembler and linker. 
+I followed the usual compiler pipeline : lexer, parser, C AST, semantic analysis, TAC, assembly AST, assembly passes, emitter, then the assembler and linker. 
 
 See [C PCRE Syntax](#c-pcre-syntax), [C Formal Grammar](#c-formal-grammar), [Three-Adress Code](#three-adress-code), [Assembly Grammar](#assembly-grammar) for more informations. 
 
@@ -174,10 +179,12 @@ The full implementation is in [parser.hpp](/include/parser.hpp)
 
 ```ebnf
 <program> ::= <function>
-<function> ::= "int" <identifier> "(" "void" ")" "{" <statement> "}"
-<statement> ::= "return" <exp> ";"
+<function> ::= "int" <identifier> "(" [ "void" ] ")" "{" {<block-item>} "}"
+<block-item> ::= <statement> | <declaration>
+<declaration> ::= "int" <identifier> ["=" <exp>] ";"
+<statement> ::= "return" <exp> ";" | <exp> ";" | ";"
 <exp> ::= <factor> | <exp> <binop> <exp>
-<factor> ::= <int> | <unop> <factor> | "(" <exp> ")"
+<factor> ::= <int> | <unop> <factor> | "(" <exp> ")" | <identifier>
 
 <unop> ::= "-" | "~"
 <binop> ::= "-" | "+" | "*" | "/" | "%" | "&&" | "||" | "==" | "!=" | "<" | ">" | "<=" | ">="
@@ -232,7 +239,7 @@ Right now there is none... In the future, constant folding and remove unnecessar
 
 ## Roadmap
 
-For now, I just want to be able to compile a small C program. I would also want to deal with pointers, but I know it's a big step. Also, being able to build it and make it work for other architectures than ARM64 (X86, X64...) and other OS that MacOS would be great, but it's not my priority right now. 
+For now, I just want to be able to compile a small C program. I would also want to deal with pointers, but I know it's a big step. Also, being able to build it and make it work for other architectures than ARM64 (X86_64, RISC-V...) and other OS that MacOS would be great, but it's not my priority right now. 
 
 ## Credits
 

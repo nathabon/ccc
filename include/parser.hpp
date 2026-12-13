@@ -25,45 +25,63 @@ enum class UnaryOp {
 };
 
 struct Expr;
-struct Factor;
 
 struct Unary {
     UnaryOp op;
-    std::unique_ptr<Factor> value;
+    std::unique_ptr<Expr> value;
 };
 
 enum class BinaryOp {
     Add, Subtract, Multiply, Divide, Remainder, 
     And, Or,
-    Equal, NotEqual, GreaterThan, LessThan, GeaterOrEqual, LessOrEqual
+    Equal, NotEqual, GreaterThan, LessThan, GeaterOrEqual, LessOrEqual,
+    Assign
 };
 
-// TODO: add Bitiwise and remainder
+// TODO: add Remainder
 struct Binary {
     BinaryOp op;
     std::unique_ptr<Expr> left;
     std::unique_ptr<Expr> right;
 };
 
-struct Expr {
-    std::variant<std::unique_ptr<Factor>, Binary> node;
+using Identifier_ = std::string;
+
+struct Var {
+    Identifier_ name;
 };
 
-struct Factor {
-    std::variant<Constant, Unary, Expr> node;
+struct VarAssign {
+    std::unique_ptr<Expr> left;
+    std::unique_ptr<Expr> right;
 };
+
+struct VarDecl {
+    Identifier_ name;
+    std::optional<std::unique_ptr<Expr>> init;
+};
+
+struct Expr {
+    std::variant<Constant, Unary, Var, Binary, VarAssign> node;
+};
+
+using Factor = Expr;
 
 struct Return {
     Expr value;
 };
 
+struct Null { };
+
 struct Stmt {
-    std::variant<Return /*, VarDecl, If, While, ... */> node;
+    std::variant<Return, Expr, Null/*, If, While, ... */> node;
 };
 
+using BlockItem = std::variant<Stmt, VarDecl>;
+
 struct Function {
-    std::string name;
-    Stmt body;
+    Identifier_ name;
+    std::vector<BlockItem> body;
 };
 
 struct Program {
@@ -78,8 +96,6 @@ void print(const UnaryOp& op);
 void print(const BinaryOp& op);
 void print(const Unary& u);
 void print(const Binary& b);
-void print(const Factor& f);
-void print(const std::unique_ptr<Factor>& f);
 void print(const Expr& e);
 void print(const Stmt& s);
 void print(const Program& p);
@@ -122,17 +138,26 @@ private:
     template <typename... Ts>
     void expectSeq(Ts... types) { (expect(types), ...); }
 
-    // <function> ::= "int" <identifier> "(" [ "void" ] ")" "{" <statement> "}"
+    // <function> ::= "int" <identifier> "(" [ "void" ] ")" "{" {<block-item>} "}"
     Function parseFunction();
 
-    // <statement> ::= "return" <exp> ";"
+    // <block-item> ::= <statement> | <declaration>
+    BlockItem parseBlockItem();
+
+    // <declaration> ::= "int" <identifier> ["=" <exp>] ";"
+    VarDecl parseVarDecl();
+
+    // <statement> ::= "return" <exp> ";" | <exp> ";" | ";"
     Stmt parseStatement();
 
     // <exp> ::= <factor> | <exp> <binop> <exp>
     Expr parseExpr(int minimumPrecedence = 0);
 
-    // <factor> ::= <int> | <unop> <factor> | "(" <exp> ")"
+    // <factor> ::= <int> | <unop> <factor> | "(" <exp> ")" | <identifier>
     Factor parseFactor();
+
+    // <identifier>
+    Identifier_ parseIdentifier();
 
     // <binop> ::= "-" | "+" | "*" | "/" | "%" | "&&" | "||" | "==" | "!=" | "<" | ">" | "<=" | ">="
     BinaryOp parseBinop();

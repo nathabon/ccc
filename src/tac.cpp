@@ -72,11 +72,24 @@ TacValue TacGenerator::gen(const Constant& constant) {
 TacValue TacGenerator::gen(const Unary& unary) {
     TacValue src = gen(*unary.value);
     TacVariable dst = makeTemp();
-    instructions.push_back(TacUnary{unary.op, dst, src});
+    push(TacUnary{unary.op, dst, src});
     return dst;
 }
 
-// TODO: change name of labels
+TacValue TacGenerator::gen(const VarAssign& var) {
+    TacValue res = gen(*var.right);
+    TacVariable v;
+    if (Var* v_ = std::get_if<Var>(&var.left->node)) v = TacVariable(v_->name);
+    else throw std::runtime_error("Expr should not be in left or var assign");
+
+    push(TacCopy(v, res));
+
+    return v;
+} 
+
+TacValue TacGenerator::gen(const Var& var) {
+    return TacVariable{var.name};
+}
 
 TacValue TacGenerator::genAnd(const Expr& left, const Expr& right) {
     TacVariable result = makeTemp();
@@ -156,39 +169,54 @@ TacValue TacGenerator::gen(const Binary& binary) {
     default:
        TacValue a = gen(*binary.left);
         TacValue b = gen(*binary.right);
+        
         TacVariable dst = makeTemp();
-        instructions.push_back(TacBinary{binary.op, dst, a, b});
+        if (binary.op == BinaryOp::Assign) {
+            if (const Var* var = std::get_if<Var>(&binary.left->node)) dst = TacVariable{var->name};
+            else throw std::runtime_error("Assignment target must be a variable");
+        }
+        push(TacBinary{binary.op, dst, a, b});
         return dst;
     }
     
-}
-
-TacValue TacGenerator::gen(const Factor& factor) {
-    return std::visit([this](const auto& node) -> TacValue { return gen(node); }, factor.node);
-}
-
-TacValue TacGenerator::gen(const std::unique_ptr<Factor>& factor) {
-    return gen(*factor);
 }
 
 TacValue TacGenerator::gen(const Expr& expr) {
     return std::visit([this](const auto& e) -> TacValue{return gen(e);}, expr.node);
 }
 
+void TacGenerator::gen(const Null&) { }
+
 void TacGenerator::gen(const Return& ret) {
     TacValue v = gen(ret.value);
-    instructions.push_back(TacReturn{ v });
+    push(TacReturn{ v });
 }
 
 void TacGenerator::gen(const Stmt& stmt) {
     std::visit([this](const auto& s) { gen(s); }, stmt.node);
 }
 
+void TacGenerator::gen(const VarDecl& var) {
+    // only emits if init
+    if (!var.init.has_value()) return;
+
+    TacValue value = gen(*var.init.value());
+    push(TacCopy(TacVariable(var.name), value));
+}
+
+void TacGenerator::gen(const BlockItem& block) {
+    std::visit([this](const auto& s) { gen(s); }, block);
+}
 
 TacFunction TacGenerator::gen(const Function& func) {
     tempCounter = 0;
     instructions.clear();
-    gen(func.body);
+
+    for (const BlockItem& block : func.body) gen(block);
+
+    // if main, return 0 at the end if not specified
+    // if (func.name == "main") push(TacReturn(TacConstant(0)));
+    
     TacFunction f{ func.name, std::move(instructions) };
     instructions.clear();
     return f;
