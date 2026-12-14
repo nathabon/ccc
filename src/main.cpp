@@ -9,14 +9,10 @@
 #include <fstream>
 #include <iostream>
 #include <sstream>
-#include <map>
-#include <optional>
 #include <string>
 #include <vector>
-#include <tuple>
 #include <stdexcept>
 #include <cstdlib>
-#include <variant>
 #include <unistd.h>
 #include "argparse/argparse.hpp"
 
@@ -28,9 +24,8 @@
 #include "backend/arm64/tacToAsm.hpp"
 #include "backend/arm64/asmPasses.hpp"
 #include "backend/arm64/codeEmitter.hpp"
+
 #define VERSION "0.0.5"
-
-
 
 
 // MARK: parse_args

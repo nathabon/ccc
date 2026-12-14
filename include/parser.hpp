@@ -25,6 +25,8 @@ enum class UnaryOp {
 };
 
 struct Expr;
+struct Block;
+struct Stmt;
 
 struct Unary {
     UnaryOp op;
@@ -38,7 +40,7 @@ enum class BinaryOp {
     Add, Subtract, Multiply, Divide, Remainder, ShiftLeft, ShiftRight,
     IAdd, ISubtract, IMultiply, IDivide, IRemainder, IShiftLeft, IShiftRight,
     And, Or,
-    Equal, NotEqual, GreaterThan, LessThan, GeaterOrEqual, LessOrEqual,
+    Equal, NotEqual, GreaterThan, LessThan, GeaterOrEqual, LessOrEqual, Condition,
     Assign
 };
 
@@ -66,8 +68,14 @@ struct VarDecl {
     std::optional<std::unique_ptr<Expr>> init;
 };
 
+struct Condition {
+    std::unique_ptr<Expr> condition;
+    std::unique_ptr<Expr> then;
+    std::unique_ptr<Expr> else_;
+};
+
 struct Expr {
-    std::variant<Constant, Unary, Var, Binary, VarAssign> node;
+    std::variant<Constant, Unary, Var, Binary, VarAssign, Condition> node;
 };
 
 using Factor = Expr;
@@ -78,15 +86,25 @@ struct Return {
 
 struct Null { };
 
-struct Stmt {
-    std::variant<Return, Expr, Null/*, If, While, ... */> node;
+using BlockItem = std::variant<Stmt, VarDecl>;
+
+struct Block {
+    std::vector<BlockItem> items;
 };
 
-using BlockItem = std::variant<Stmt, VarDecl>;
+struct If {
+    Expr condition;
+    std::unique_ptr<Stmt> then;
+    std::optional<std::unique_ptr<Stmt>> else_;
+};
+
+struct Stmt {
+    std::variant<Return, Expr, Null, If, Block/*, While, ... */> node;
+};
 
 struct Function {
     Identifier_ name;
-    std::vector<BlockItem> body;
+    Block body;
 };
 
 struct Program {
@@ -102,13 +120,17 @@ void print(const BinaryOp& op);
 void print(const Unary& u);
 void print(const Binary& b);
 void print(const Expr& e);
+void print(const Condition& cond);
+void print(const If& i);
 void print(const Stmt& s);
+void print(const BlockItem& b);
+void print(const Block& b);
 void print(const Program& p);
 
 
 // MARK: Parser
 
-// <unop> ::= "-" | "~"
+// <unop> ::= "-" | "~" | "!"
 std::optional<UnaryOp> toUnaryOp(TokenType t);
 // <binop> ::= 
 // | "&" | "|" | "^"
@@ -150,8 +172,11 @@ private:
     template <typename... Ts>
     void expectSeq(Ts... types) { (expect(types), ...); }
 
-    // <function> ::= "int" <identifier> "(" [ "void" ] ")" "{" {<block-item>} "}"
+    // <function> ::= "int" <identifier> "(" [ "void" ] ")" <block>
     Function parseFunction();
+
+    // <block> ::= "{" {<block-item>} "}"
+    Block parseBlock();
 
     // <block-item> ::= <statement> | <declaration>
     BlockItem parseBlockItem();
@@ -159,10 +184,10 @@ private:
     // <declaration> ::= "int" <identifier> ["=" <exp>] ";"
     VarDecl parseVarDecl();
 
-    // <statement> ::= "return" <exp> ";" | <exp> ";" | ";"
+    // <statement> ::= "return" <exp> ";" | <exp> ";" | "if" "(" <exp> ")" <statement> ["else" <statement>] | <block> | ";"
     Stmt parseStatement();
 
-    // <exp> ::= <factor> | <exp> <binop> <exp>
+    // <exp> ::= <factor> | <exp> <binop> <exp> | <exp> "?" <exp> ":" <exp>
     Expr parseExpr(int minimumPrecedence = 0);
 
     // <factor> ::= <int> | <unop> <factor> | "(" <exp> ")" | <identifier> [<unop>]
@@ -171,7 +196,14 @@ private:
     // <identifier>
     Identifier_ parseIdentifier();
 
-    // <binop> ::= "-" | "+" | "*" | "/" | "%" | "&&" | "||" | "==" | "!=" | "<" | ">" | "<=" | ">="
+    // <binop> ::= 
+    // | "&" | "|" | "^"
+    // | "&=" | "|=" | "^="
+    // | "+" | "-" | "*" | "/" | "%" | "<<" | ">>"
+    // | "+=" | "-=" | "*=" | "/=" | "%=" | "<<=" | ">>="
+    // | "&&" | "||"
+    // | "==" | "!=" | ">" | "<" | ">=" | "<="
+    // | "="
     BinaryOp parseBinop();
 
     // <unop> ::= "-" | "~" | "!" | "++" | "--"

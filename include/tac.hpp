@@ -107,12 +107,15 @@ private:
     TacValue    genAnd(const Expr& left, const Expr& right);
     TacValue    genOr(const Expr& left, const Expr& right);
     TacValue    gen(const Binary& binary);
+    TacValue    gen(const Condition& cond);
     TacValue    gen(const Expr& expr);
     void        gen(const Null&);
     void        gen(const Return& ret);
+    void        gen(const If& i);
     void        gen(const Stmt& stmt);
     void        gen(const VarDecl& var);
     void        gen(const BlockItem& block);
+    void        gen(const Block& block);
     TacFunction gen(const Function& func);
 
 public:

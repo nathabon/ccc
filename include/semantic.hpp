@@ -3,31 +3,35 @@
 #define __SEMANTIC__
 
 #include <iostream>
+#include <utility>
+
 #include "parser.hpp"
 
 
 class VariableResolution {
 private: 
-    std::map<Identifier_, Identifier_> dict;
     int temp = 0;
 
     Identifier_ makeTemp(std::string name = "var");
 
-    void variableResolution(Constant& c);
-    void variableResolution(Unary& u);
-    void variableResolution(Binary& b);
-    void variableResolution(Var& var);
-    void variableResolution(VarAssign& var);
-    void variableResolution(Expr& exp);
-    void variableResolution(Return& r);
-    void variableResolution(Null& r);
-    void variableResolution(VarDecl& var);
-    void variableResolution(Stmt& s);
-    void variableResolution(BlockItem& block);
-    void variableResolution(Function& func);
+    void variableResolution(Constant& c,      std::map<Identifier_, std::pair<Identifier_, bool>>& dict);
+    void variableResolution(Unary& u,         std::map<Identifier_, std::pair<Identifier_, bool>>& dict);
+    void variableResolution(Binary& b,        std::map<Identifier_, std::pair<Identifier_, bool>>& dict);
+    void variableResolution(Var& var,         std::map<Identifier_, std::pair<Identifier_, bool>>& dict);
+    void variableResolution(VarAssign& var,   std::map<Identifier_, std::pair<Identifier_, bool>>& dict);
+    void variableResolution(Condition& cond,  std::map<Identifier_, std::pair<Identifier_, bool>>& dict);
+    void variableResolution(Expr& exp,        std::map<Identifier_, std::pair<Identifier_, bool>>& dict);
+    void variableResolution(Return& r,        std::map<Identifier_, std::pair<Identifier_, bool>>& dict);
+    void variableResolution(Null& r,          std::map<Identifier_, std::pair<Identifier_, bool>>& dict);
+    void variableResolution(VarDecl& var,     std::map<Identifier_, std::pair<Identifier_, bool>>& dict);
+    void variableResolution(If& i,            std::map<Identifier_, std::pair<Identifier_, bool>>& dict);
+    void variableResolution(Stmt& s,          std::map<Identifier_, std::pair<Identifier_, bool>>& dict);
+    void variableResolution(BlockItem& block, std::map<Identifier_, std::pair<Identifier_, bool>>& dict);
+    void variableResolution(Block& block,     std::map<Identifier_, std::pair<Identifier_, bool>>& dict);
+    void variableResolution(Function& func,   std::map<Identifier_, std::pair<Identifier_, bool>>& dict);
 
 public:
-    VariableResolution() : dict({}) {};
+    VariableResolution() { }
 
     void variableResolution(Program& p);
 };

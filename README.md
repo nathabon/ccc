@@ -36,7 +36,7 @@ A C Compiler for ARM64 written in C++.
 - [x] Comparaisons (`<`, `>=`, ...)
 - [x] Logical operators
 - [x] Local variables
-- [ ] `if` statements
+- [x] `if` statements
 - [ ] Loops
 - [ ] Functions
 - [ ] Other types than `int`(`float`, `char`)
@@ -49,9 +49,13 @@ Right now, a code like that is working
 int main() {
   int a = 5;
   int b = 3;
-  a += b * 2;
-  a ^= b | 1;
-  a <<= 1;
+  if (a > b) {
+    a += b * 2;
+    a ^= b | 1;
+  } else {
+    a <<= 1;
+  }
+  
   return (a > 10) && (b != 0);
 }
 ```
@@ -109,7 +113,7 @@ To build from source `git clone https://github.com/nathabon/ccc.git`, run `make`
 
 ```bash
 make                                # build ccc
-make re                             # delete all objects and build
+make re                             # delete all objects and re-build
 make translate-gcc                  # test/main.c -> test/main.gcc.s
 make translate-gcc CFILE=test/foo.c # another file
 ```
@@ -166,6 +170,8 @@ This is the first step, the tokenizer. It's used to check if the syntax of the C
 | void Keyword | `void\b` |
 | int Keyword | `int\b` |
 | return Keyword | `return\b` |
+| if Keyword | `if\b` |
+| else Keyword | `else\b` |
 
 The full implementation is in [lexer.hpp](/include/lexer.hpp)
 
@@ -179,11 +185,12 @@ The full implementation is in [parser.hpp](/include/parser.hpp)
 
 ```ebnf
 <program> ::= <function>
-<function> ::= "int" <identifier> "(" [ "void" ] ")" "{" {<block-item>} "}"
+<function> ::= "int" <identifier> "(" [ "void" ] ")" <block>
 <block-item> ::= <statement> | <declaration>
+<block> ::= "{" {<block-item>} "}"
 <declaration> ::= "int" <identifier> ["=" <exp>] ";"
-<statement> ::= "return" <exp> ";" | <exp> ";" | ";"
-<exp> ::= <factor> | <exp> <binop> <exp>
+<statement> ::= "return" <exp> ";" | <exp> ";" | "if" "(" <exp> ")" <statement> ["else" <statement>] | <block> | ";"
+<exp> ::= <factor> | <exp> <binop> <exp> | <exp> "?" <exp> ":" <exp>
 <factor> ::= <int> | <unop> <factor> | "(" <exp> ")" | <identifier>
 
 <unop> ::= "-" | "~" | "!"
@@ -226,7 +233,7 @@ binary_operator =
 
 The full implementation for ARM64 is in [ast.hpp](/include/backend/arm64/ast.hpp)
 
-```ASDL
+```
 program = Program(function_definition* functions)
 function_definition = Function(identifier name, instruction* instructions)
 instruction = 

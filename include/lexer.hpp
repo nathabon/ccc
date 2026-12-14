@@ -14,6 +14,9 @@
 #include <tuple>
 
 // MARK: TokenType
+
+// TODO: add goto and label
+
 enum TokenType {
     Identifier, 
 
@@ -24,6 +27,8 @@ enum TokenType {
     KeyVoid,
     KeyInt,
     KeyReturn,
+    KeyIf,
+    KeyElse,
 
     SymSemi,
     SymEqual,
@@ -31,6 +36,8 @@ enum TokenType {
     SymParenthesisClose,
     SymBraceOpen,
     SymBraceClose,
+    SymQuestionMark,
+    SymColon,
 
     ArithmeticBitwiseNot,
     ArithmeticBitwiseAnd,
@@ -84,8 +91,6 @@ struct TokenReg {
     std::optional<std::smatch> matchesMax(const std::string& str) const;
 };
 
-// TODO:  add xor, <<, >>
-// TODO: add compound assignment for ^, |, &...
 inline std::vector<TokenReg> TOKENS = {
     {TokenType::Identifier,         "[a-zA-Z_]\\w*\\b",},
 
@@ -94,13 +99,17 @@ inline std::vector<TokenReg> TOKENS = {
     {TokenType::KeyInt,             "int\\b", true},
     {TokenType::KeyVoid,            "void\\b", true},
     {TokenType::KeyReturn,          "return\\b", true},
+    {TokenType::KeyIf,              "if\\b", true},
+    {TokenType::KeyElse,            "else\\b", true},
     
-    {TokenType::SymSemi,             ";",},
-    {TokenType::SymEqual,            "=",},
-    {TokenType::SymParenthesisOpen,  "\\(",},
+    {TokenType::SymSemi,             ";"},
+    {TokenType::SymEqual,            "="},
+    {TokenType::SymParenthesisOpen,  "\\("},
     {TokenType::SymParenthesisClose, "\\)"},
-    {TokenType::SymBraceOpen,        "\\{",},
-    {TokenType::SymBraceClose,       "\\}",},  
+    {TokenType::SymBraceOpen,        "\\{"},
+    {TokenType::SymBraceClose,       "\\}"},  
+    {TokenType::SymQuestionMark,     "\\?"},
+    {TokenType::SymColon,            "\\:"},  
 
     {TokenType::ArithmeticBitwiseNot,  "~"},
     {TokenType::ArithmeticBitwiseAnd,  "&"},

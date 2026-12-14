@@ -27,7 +27,7 @@ void print(const BinaryOp& op) {
         "+", "-", "*", "/", "%", "<<", ">>",
         "+=", "-=", "*=", "/=", "%=", "<<=", ">>=",
         "&&", "||",
-        "==", "!=", ">", "<", ">=", "<=",
+        "==", "!=", ">", "<", ">=", "<=", "?",
         "="
     };
 
@@ -47,7 +47,7 @@ void print(const Var& v) {
 }
 
 void print(const VarDecl& v) {
-    std::cout << v.name;
+    std::cout << "int " << v.name;
     if (v.init) {
         std::cout << " = ";
         print(**v.init);
@@ -59,6 +59,10 @@ void print(const VarAssign& v) {
     if (v.op.has_value()) print(v.op.value());
     else std::cout << " = ";
     print(*v.right);
+}
+
+void print(const Condition& cond) {
+    print(*cond.condition); std::cout << " ? "; print(*cond.then); std::cout << " : "; print(*cond.else_);
 }
 
 void print(const Expr& e) {
@@ -73,22 +77,39 @@ void print(const Return& r) {
     std::cout << "return "; print(r.value);
 }
 
+void print(const If& if_) {
+    std::cout << "if ("; print(if_.condition); std::cout << ") \n";
+    print(*if_.then);
+    std::cout << "\n";
+    if (if_.else_.has_value()) {
+        std::cout << "else \n";
+        print(*if_.else_.value());
+        std::cout << "\n";
+    } 
+}
+
 void print(const Stmt& s) {
     std::visit(overloaded{
         [](const auto& stmt) { print(stmt); },
-    }, s.node);
+    }, s.node); 
 }
 
 void print(const BlockItem& b) {
     std::visit(overloaded{
-        [](const auto& e) { print(e); std::cout << "\n"; },
+        [](const auto& e) { print(e); std::cout << ";\n"; },
     }, b);
 }
 
+void print(const Block& b) {
+    std::cout << "b{\n";
+    for (const BlockItem& item : b.items) print(item);
+    std::cout << "}b\n";
+}
+
 void print(const Program& p) {
-    std::cout << "int " << p.function.name << "(void) {\n  ";
-    for (const BlockItem& b : p.function.body) print(b);
-    std::cout << "}\n";
+    std::cout << "int " << p.function.name << "(void)";
+    print(p.function.body);
+    
 }
 
 // <unop> ::= "-" | "~" | "!"
@@ -109,7 +130,7 @@ std::optional<UnaryOp> toUnaryOp(TokenType t) {
 // | "+" | "-" | "*" | "/" | "%" | "<<" | ">>"
 // | "+=" | "-=" | "*=" | "/=" | "%=" | "<<=" | ">>="
 // | "&&" | "||"
-// | "==" | "!=" | ">" | "<" | ">=" | "<="
+// | "==" | "!=" | ">" | "<" | ">=" | "<=" | "?"
 // | "="
 std::optional<BinaryOp> toBinaryOp(TokenType t) {
     switch (t) {
@@ -144,6 +165,7 @@ std::optional<BinaryOp> toBinaryOp(TokenType t) {
         case TokenType::LogicLess:         return BinaryOp::LessThan;
         case TokenType::LogicGreaterEqual: return BinaryOp::GeaterOrEqual;
         case TokenType::LogicLessEqual:    return BinaryOp::LessOrEqual;
+        case TokenType::SymQuestionMark:   return BinaryOp::Condition;
 
         case TokenType::SymEqual:          return BinaryOp::Assign;
 
@@ -158,7 +180,7 @@ bool isBinaryOpAssign(const BinaryOp& op) {
         0, 0, 0, 0, 0, 0, 0,
         1, 1, 1, 1, 1, 1, 1,
         0, 0,
-        0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0,
         1
     };
 
@@ -204,7 +226,7 @@ Token Parser::expect(TokenType type) {
     const Token& t = peek();
     if (t.type != type) {
         std::ostringstream msg;
-        msg << "expected " << type << " but got " << t.type;
+        msg << "expected " << type << " but got " << t.type << "la " << t.value.value();
         throw std::runtime_error(msg.str());
     }
     ++pos;
@@ -240,7 +262,20 @@ Function Parser::parseFunction() {
         token = peek();
     }
     expect(TokenType::SymBraceClose);
-    return Function{ std::move(name), std::move(body) };
+    return Function{ std::move(name), Block(std::move(body)) };
+}
+
+// <block> ::= "{" {<block-item>} "}"
+Block Parser::parseBlock() {
+    expect(TokenType::SymBraceOpen);
+
+    std::vector<BlockItem> items = {};
+    while (!accept(TokenType::SymBraceClose)) {
+        items.push_back(parseBlockItem());
+    }
+    // expect(TokenType::SymBraceClose);
+
+    return Block(std::move(items));
 }
 
 // <block-item> ::= <statement> | <declaration>
@@ -280,7 +315,7 @@ VarDecl Parser::parseVarDecl() {
     return VarDecl(name, std::move(exp));
 }
 
-// <statement> ::= "return" <exp> ";" | <exp> ";" | ";"
+// <statement> ::= "return" <exp> ";" | <exp> ";" | "if" "(" <exp> ")" <statement> ["else" <statement>] | <block> | ";"
 Stmt Parser::parseStatement() {
     return oneOf<Stmt>("statement", {
 
@@ -291,7 +326,7 @@ Stmt Parser::parseStatement() {
                 advance();
                 Expr exp = parseExpr();
                 expect(TokenType::SymSemi);
-                return Stmt(Return(Expr(std::move(exp))));
+                return Stmt(Return(std::move(exp)));
             }
         },
 
@@ -299,6 +334,29 @@ Stmt Parser::parseStatement() {
         {
             [](const Token& t) { return t.type == TokenType::SymSemi; },
             [this] { advance(); return Stmt(Null()); }
+        },
+
+        // "if" "(" <exp> ")" <statement> ["else" <statement>]
+        {
+            [](const Token& t) { return t.type == TokenType::KeyIf; },
+            [this] {
+                expectSeq(TokenType::KeyIf, TokenType::SymParenthesisOpen);
+                Expr condition = parseExpr();
+                expect(TokenType::SymParenthesisClose);
+                std::unique_ptr<Stmt> then = std::make_unique<Stmt>(parseStatement());
+                std::optional<std::unique_ptr<Stmt>> else_ = std::nullopt;
+                if (accept(TokenType::KeyElse)) {
+                    else_ = std::make_unique<Stmt>(parseStatement());
+                }
+
+                return Stmt(If(std::move(condition), std::move(then), std::move(else_)));
+            }
+        },
+
+        // <block>
+        {
+            [](const Token& t) { return t.type == TokenType::SymBraceOpen; },
+            [this] { return Stmt(parseBlock()); }
         },
 
         // <exp> ";"
@@ -315,16 +373,16 @@ Stmt Parser::parseStatement() {
 }
 
 static constexpr int precedences[] = {
-    6, 4, 5,                  // &, |, ^
-    1, 1, 1,                  // &=, |=, ^=
-    10, 10, 11, 11, 11, 9, 9, // +, -, *, /, %, <<, >>
-    1, 1, 1, 1, 1, 1, 1,      // compound assignments
-    3, 2,                     // &&, ||
-    7, 7, 8, 8, 8, 8,         // ==, !=, >, <, >=, <=
-    1                         // =
+    25, 15, 20,                 // &, |, ^
+    1, 1, 1,                    // &=, |=, ^=
+    45, 45, 50, 50, 50, 40, 40, // +, -, *, /, %, <<, >>
+    1, 1, 1, 1, 1, 1, 1,        // +=, -=, *=, /=, %=, <<=, >>=
+    10, 5,                      // &&, ||
+    30, 30, 35, 35, 35, 35, 2,  // ==, !=, >, <, >=, <=
+    1                           // =
 };
 
-// <exp> ::= <factor> | <exp> <binop> <exp>
+// <exp> ::= <factor> | <exp> <binop> <exp> | <exp> "?" <exp> ":" <exp>
 Expr Parser::parseExpr(int minimumPrecedence) {
     Expr left{parseFactor()};
 
@@ -337,6 +395,7 @@ Expr Parser::parseExpr(int minimumPrecedence) {
         if(isBinaryOpAssign(*op)) {
             Expr right = parseExpr(precedence);
             std::optional<BinaryOp> op_ = std::nullopt;
+            // TODO: better optimisation with index rather than if
             switch (*op)
             {
                 case BinaryOp::Assign: break;
@@ -360,6 +419,15 @@ Expr Parser::parseExpr(int minimumPrecedence) {
                 std::make_unique<Expr>(std::move(left)), 
                 std::make_unique<Expr>(std::move(right)),
                 op_
+            ));
+        } else if (op == BinaryOp::Condition) {
+            Expr middle = parseExpr();
+            expect(TokenType::SymColon);
+            Expr right = parseExpr(precedence);
+            left = Expr(Condition( 
+                std::make_unique<Expr>(std::move(left)), 
+                std::make_unique<Expr>(std::move(middle)),
+                std::make_unique<Expr>(std::move(right))
             ));
         } else {
             Expr right = parseExpr(precedence + 1);
@@ -418,7 +486,14 @@ Identifier_ Parser::parseIdentifier() {
     return *expect(TokenType::Identifier).value;
 }
 
-// <binop> ::= "-" | "+" | "*" | "/" | "%" | "&&" | "||" | "==" | "!=" | "<" | ">" | "<=" | ">="
+// <binop> ::= 
+// | "&" | "|" | "^"
+// | "&=" | "|=" | "^="
+// | "+" | "-" | "*" | "/" | "%" | "<<" | ">>"
+// | "+=" | "-=" | "*=" | "/=" | "%=" | "<<=" | ">>="
+// | "&&" | "||"
+// | "==" | "!=" | ">" | "<" | ">=" | "<="
+// | "="
 BinaryOp Parser::parseBinop() {
     return *toBinaryOp(advance().type);
 }
