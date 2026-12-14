@@ -29,6 +29,11 @@ enum TokenType {
     KeyReturn,
     KeyIf,
     KeyElse,
+    KeyDo,
+    KeyWhile,
+    KeyFor,
+    KeyBreak,
+    KeyContinue,
 
     SymSemi,
     SymEqual,
@@ -101,6 +106,11 @@ inline std::vector<TokenReg> TOKENS = {
     {TokenType::KeyReturn,          "return\\b", true},
     {TokenType::KeyIf,              "if\\b", true},
     {TokenType::KeyElse,            "else\\b", true},
+    {TokenType::KeyDo,              "do\\b", true},
+    {TokenType::KeyWhile,           "while", true},
+    {TokenType::KeyFor,             "for\\b", true},
+    {TokenType::KeyBreak,           "break\\b", true},
+    {TokenType::KeyContinue,        "continue\\b", true},
     
     {TokenType::SymSemi,             ";"},
     {TokenType::SymEqual,            "="},

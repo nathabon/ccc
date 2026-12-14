@@ -110,8 +110,14 @@ private:
     TacValue    gen(const Condition& cond);
     TacValue    gen(const Expr& expr);
     void        gen(const Null&);
+    void        gen(const Continue& c);
+    void        gen(const Break& b);
     void        gen(const Return& ret);
     void        gen(const If& i);
+    void        gen(const ForInit& f);
+    void        gen(const For& f);
+    void        gen(const While& w);
+    void        gen(const DoWhile& w);
     void        gen(const Stmt& stmt);
     void        gen(const VarDecl& var);
     void        gen(const BlockItem& block);

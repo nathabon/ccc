@@ -37,7 +37,7 @@ A C Compiler for ARM64 written in C++.
 - [x] Logical operators
 - [x] Local variables
 - [x] `if` statements
-- [ ] Loops
+- [x] Loops
 - [ ] Functions
 - [ ] Other types than `int`(`float`, `char`)
 - [ ] Pointers and arrays
@@ -49,11 +49,13 @@ Right now, a code like that is working
 int main() {
   int a = 5;
   int b = 3;
-  if (a > b) {
-    a += b * 2;
-    a ^= b | 1;
-  } else {
-    a <<= 1;
+  for (int i = 0; i > 5; i += 2) {
+    if (a > b) {
+      a += b * 2;
+      a ^= b | 1;
+    } else {
+      a <<= 1;
+    }
   }
   
   return (a > 10) && (b != 0);
@@ -70,6 +72,7 @@ I'm currently working on adding if statements and conditional expressions, and a
 
 - Remaider symbol `%` is accepted during the lexer / parser, but is not implemented in the assembly translation
 - Dividing by 0 return 1
+- Tests on MacOs are very slow compared to those on Linux
 
 ## Usage
 
@@ -105,7 +108,19 @@ Copyright © 2026-2027 Bontoux Nathanaël
 
 ### Requirements
 
-MacOS on Apple Silicon (M1 or newer) device is needed with the Xcode Command Line Tools `xcode-select --install`.
+MacOS on Apple Silicon (M1 or newer) or Linux on ARM64. 
+
+#### MacOs
+
+To build on MacOs, you can do with the Xcode Command Line Tools `xcode-select --install` or with `brew install llvm`.
+
+#### Linux
+To build on Linux, install `gcc`.
+
+```bash
+$ sudo apt-get update
+$ sudo apt install build-essential
+```
 
 ### Build
 

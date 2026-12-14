@@ -222,6 +222,14 @@ TacValue TacGenerator::gen(const Expr& expr) {
 
 void TacGenerator::gen(const Null&) { }
 
+void TacGenerator::gen(const Continue& c) {
+    push(TacJump("continue_" + c.label));
+}
+
+void TacGenerator::gen(const Break& b) {
+    push(TacJump("break_" + b.label));
+}
+
 void TacGenerator::gen(const Return& ret) {
     TacValue v = gen(ret.value);
     push(TacReturn{ v });
@@ -249,6 +257,64 @@ void TacGenerator::gen(const If& i) {
     // end
     TacLabel lblEnd{nameEnd};
     push(lblEnd);
+}
+
+void TacGenerator::gen(const ForInit& f) {
+    std::visit([this](const auto& e) { gen(e); }, f);
+}
+
+void TacGenerator::gen(const For& f) {
+    // Init
+    if (f.init.has_value()) gen(f.init.value());
+    
+
+    // Condition
+    push(TacLabel("continue." + f.label));
+    if (f.condition.has_value()) {
+        TacValue a = gen(f.condition.value());
+        push(TacJumpIfZero(a, "break." + f.label));
+    }
+
+    // Body
+    gen(*f.body);
+
+    // Post
+    if (f.post.has_value()) {
+        gen(f.post.value());
+    }
+    push(TacJump("continue." + f.label));
+
+    // End
+    push(TacLabel("break." + f.label));
+}
+
+void TacGenerator::gen(const While& w) {
+    // Condition
+    push(TacLabel("continue." + w.label));
+    TacValue a = gen(w.condition);
+    push(TacJumpIfZero(a, "break_" + w.label));
+
+    // Body
+    gen(*w.body);
+    push(TacJump("continue." + w.label));
+ 
+    // End
+    push(TacLabel("break." + w.label));
+}
+
+void TacGenerator::gen(const DoWhile& w) {
+    // Begin
+    TacLabel beginLabel{"begin." + w.label};
+    push(beginLabel);
+
+    // Body
+    push(TacLabel("continue." + w.label));
+    gen(*w.body);
+
+    // Condition
+    TacValue a = gen(w.condition);
+    push(TacJumpIfNotZero(a, beginLabel.name));
+    push(TacLabel("break." + w.label));
 }
 
 void TacGenerator::gen(const Stmt& stmt) {

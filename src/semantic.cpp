@@ -51,6 +51,37 @@ void VariableResolution::variableResolution(Return& r, std::map<Identifier_, std
 
 void VariableResolution::variableResolution(Null&, std::map<Identifier_, std::pair<Identifier_, bool>>&) { }
 
+void VariableResolution::variableResolution(Continue&, std::map<Identifier_, std::pair<Identifier_, bool>>&) { }
+
+void VariableResolution::variableResolution(Break&, std::map<Identifier_, std::pair<Identifier_, bool>>&) { }
+
+void VariableResolution::variableResolution(While& w, std::map<Identifier_, std::pair<Identifier_, bool>>& dict) {
+    variableResolution(w.condition, dict);
+    variableResolution(*w.body, dict);
+}
+
+void VariableResolution::variableResolution(DoWhile& w, std::map<Identifier_, std::pair<Identifier_, bool>>& dict) {
+    variableResolution(*w.body, dict);
+    variableResolution(w.condition, dict);
+}
+
+// void VariableResolution::variableResolution(ForInit& f, std::map<Identifier_, std::pair<Identifier_, bool>>& dict) {
+//     std::visit([this, &dict](auto& e) { variableResolution(e, dict); }, f);
+// }
+
+void VariableResolution::variableResolution(For& f, std::map<Identifier_, std::pair<Identifier_, bool>>& dict) {
+    std::map<Identifier_, std::pair<Identifier_, bool>> newDict = {};
+    for (auto& entry : dict) {
+        newDict.insert({entry.first, {entry.second.first, false}});
+    }
+    if (f.init.has_value()) {
+        std::visit([this, &newDict](auto& init) { variableResolution(init, newDict); }, f.init.value());
+    }   
+    if (f.condition.has_value()) variableResolution(f.condition.value(), newDict);
+    if (f.post.has_value()) variableResolution(f.post.value(), newDict);
+    variableResolution(*f.body, newDict);
+}
+
 void VariableResolution::variableResolution(If& i, std::map<Identifier_, std::pair<Identifier_, bool>>& dict) {
     variableResolution(i.condition, dict);
     variableResolution(*i.then, dict);
@@ -81,7 +112,6 @@ void VariableResolution::variableResolution(Block& block, std::map<Identifier_, 
     std::map<Identifier_, std::pair<Identifier_, bool>> newDict = {};
     for (auto& entry : dict) {
         newDict.insert({entry.first, {entry.second.first, false}});
-        // entry.second.second = false;
     }
 
     for (BlockItem& item : block.items) variableResolution(item, newDict);
@@ -96,10 +126,76 @@ void VariableResolution::variableResolution(Program& p) {
     variableResolution(p.function, dict);
 }
 
+// MARK: LoopLabeling
+void LoopLabeling::loopLabeling(Constant&, std::string) {}
+void LoopLabeling::loopLabeling(Unary&, std::string) {}
+void LoopLabeling::loopLabeling(Binary&, std::string) {}
+void LoopLabeling::loopLabeling(Var&, std::string) {}
+void LoopLabeling::loopLabeling(VarAssign&, std::string) {}
+void LoopLabeling::loopLabeling(Condition&, std::string) {}
+void LoopLabeling::loopLabeling(Expr&, std::string) {}
+void LoopLabeling::loopLabeling(Return&, std::string) {}
+void LoopLabeling::loopLabeling(Null&, std::string) {}
+void LoopLabeling::loopLabeling(VarDecl&, std::string) {}
+
+void LoopLabeling::loopLabeling(If& i, std::string label) { 
+    loopLabeling(*i.then, label);
+    if (i.else_.has_value()) loopLabeling(*i.else_.value(), label);
+}
+
+void LoopLabeling::loopLabeling(Continue& c, std::string label) {
+    if (label == "") throw std::runtime_error("Continue keyword should not be outside loop");
+
+    c.label = label;
+}
+
+void LoopLabeling::loopLabeling(Break& r, std::string label) {
+    if (label == "") throw std::runtime_error("Break keyword should not be outside loop");
+
+    r.label = label;
+}
+
+void LoopLabeling::loopLabeling(While& w, std::string) {
+    w.label = "while_" + std::to_string(temp++);
+    loopLabeling(*w.body, w.label);
+}
+
+void LoopLabeling::loopLabeling(DoWhile& w, std::string) {
+    w.label = "dowhile_" + std::to_string(temp++);
+    loopLabeling(*w.body, w.label);
+}
+
+void LoopLabeling::loopLabeling(For& f, std::string) {
+    f.label = "for_" + std::to_string(temp++);
+    // std::cout << "setting label to " << f.label;
+    loopLabeling(*f.body, f.label);
+}
+
+void LoopLabeling::loopLabeling(Stmt& s, std::string label) {
+    // std::cout << "receiving " << label;
+    std::visit([this, &label](auto& node) { loopLabeling(node, label); }, s.node);
+}
+
+void LoopLabeling::loopLabeling(BlockItem& block, std::string label) {
+    if (auto* stmt = std::get_if<Stmt>(&block)) loopLabeling(*stmt, label);
+}
+void LoopLabeling::loopLabeling(Block& block, std::string label) {
+    for (BlockItem& item : block.items) loopLabeling(item, label);
+}
+void LoopLabeling::loopLabeling(Function& func, std::string) {
+    loopLabeling(func.body);
+}
+
+void LoopLabeling::loopLabeling(Program& p) {
+    loopLabeling(p.function);
+}
+
 // MARK: semantic analysis
 
 void semanticAnalysis(Program& p) {
     VariableResolution res = VariableResolution();
-
     res.variableResolution(p);
+
+    LoopLabeling l = LoopLabeling();
+    l.loopLabeling(p);
 }

@@ -88,6 +88,30 @@ void print(const If& if_) {
     } 
 }
 
+void print(const Break&) { std::cout << "break;"; }
+void print(const Continue&) { std::cout << "continue;"; }
+
+void print(const While& w) {
+    std::cout << "while ("; print(w.condition); std::cout << ")";
+    print(*w.body);
+}
+
+void print(const DoWhile& w) {
+    std::cout << "do "; print(*w.body);
+    std::cout << "while ("; print(w.condition); std::cout << ")";
+}
+
+void print(const ForInit& fi) {
+    std::visit(overloaded{
+        [](const auto& e) { print(e); },
+    }, fi);
+}
+
+void print(const For& f) {
+    std::cout << "for ("; print(f.init.value()); std::cout << ";"; print(f.condition.value()); std::cout << ";"; print(f.post.value()); std::cout << ")";
+    print(*f.body);
+}
+
 void print(const Stmt& s) {
     std::visit(overloaded{
         [](const auto& stmt) { print(stmt); },
@@ -315,7 +339,27 @@ VarDecl Parser::parseVarDecl() {
     return VarDecl(name, std::move(exp));
 }
 
-// <statement> ::= "return" <exp> ";" | <exp> ";" | "if" "(" <exp> ")" <statement> ["else" <statement>] | <block> | ";"
+// <for-init> ::= <declaration> | [ <exp> ] ";"
+ForInit Parser::parseForInit() {
+    if (peek().type == TokenType::KeyInt) {
+        return parseVarDecl();
+    }
+    Expr exp = parseExpr();
+    expect(TokenType::SymSemi);
+    return std::move(exp);
+}
+
+// <statement> ::= 
+// | "return" <exp> ";" 
+// | <exp> ";" 
+// | "if" "(" <exp> ")" <statement> ["else" <statement>] 
+// | <block> 
+// | "continue" ";"
+// | "break" ";"
+// | "while" "(" <exp> ")" <statement>
+// | "do" <statement> "while" "(" <exp> ")" ";"
+// | "for" "(" <for-init> [ <exp> ] ";" [ <exp> ] ")" <statement>
+// | ";"
 Stmt Parser::parseStatement() {
     return oneOf<Stmt>("statement", {
 
@@ -357,6 +401,90 @@ Stmt Parser::parseStatement() {
         {
             [](const Token& t) { return t.type == TokenType::SymBraceOpen; },
             [this] { return Stmt(parseBlock()); }
+        },
+
+        // | "continue" ";"
+        {
+            [](const Token& t) { return t.type == TokenType::KeyContinue; },
+            [this] { 
+                expectSeq(TokenType::KeyContinue, TokenType::SymSemi);
+                return Stmt(Continue()); 
+            }
+        },
+
+        // | "break" ";"
+        {
+            [](const Token& t) { return t.type == TokenType::KeyBreak; },
+            [this] { 
+                expectSeq(TokenType::KeyBreak, TokenType::SymSemi);
+                return Stmt(Break()); 
+            }
+        },
+
+        // | "while" "(" <exp> ")" <statement>
+        {
+            [](const Token& t) { return t.type == TokenType::KeyWhile; },
+            [this] {
+                expectSeq(TokenType::KeyWhile, TokenType::SymParenthesisOpen);
+                Expr exp = parseExpr();
+                expect(TokenType::SymParenthesisClose);
+                Stmt stmt = parseStatement();
+
+                return Stmt(While(
+                    std::move(exp),
+                    std::make_unique<Stmt>(std::move(stmt))
+                ));
+            }
+        },
+
+        // | "do" <statement> "while" "(" <exp> ")" ";"
+        {
+            [](const Token& t) { return t.type == TokenType::KeyDo; },
+            [this] {
+                expect(TokenType::KeyDo);
+                Stmt stmt = parseStatement();
+                expectSeq(TokenType::KeyWhile, TokenType::SymParenthesisOpen);
+                Expr exp = parseExpr();
+                expectSeq(TokenType::SymParenthesisClose, TokenType::SymSemi);
+
+                return Stmt(DoWhile(
+                    std::make_unique<Stmt>(std::move(stmt)),
+                    std::move(exp)
+                ));
+            }
+        },
+
+        // | "for" "(" [ <for-init> | ";" ] [ <exp> ] ";" [ <exp> ] ")" <statement>
+        {
+            [](const Token& t) { return t.type == TokenType::KeyFor; },
+            [this] {
+                expectSeq(TokenType::KeyFor, TokenType::SymParenthesisOpen);
+                // Init
+                std::optional<ForInit> init = std::nullopt;
+                if (!accept(TokenType::SymSemi)) {
+                    init = parseForInit();
+                }
+                // Condition
+                std::optional<Expr> condition = std::nullopt;
+                if (peek().type != TokenType::SymSemi) {
+                    condition = parseExpr();
+                }
+                expect(TokenType::SymSemi);
+                // Post
+                std::optional<Expr> post = std::nullopt;
+                if (peek().type != TokenType::SymParenthesisClose) {
+                    post = parseExpr();
+                }
+                expect(TokenType::SymParenthesisClose);
+                Stmt stmt = parseStatement();
+
+                return Stmt(For(
+                    std::move(init),
+                    std::move(condition),
+                    std::move(post),
+                    std::make_unique<Stmt>(std::move(stmt))
+                ));
+            }
         },
 
         // <exp> ";"

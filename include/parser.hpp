@@ -85,6 +85,34 @@ struct Return {
 };
 
 struct Null { };
+struct Break {
+    Identifier_ label = "";
+};
+struct Continue { 
+    Identifier_ label = "";
+};
+
+struct While {
+    Expr condition;
+    std::unique_ptr<Stmt> body;
+    Identifier_ label = "";
+};
+
+struct DoWhile {
+    std::unique_ptr<Stmt> body;
+    Expr condition;
+    Identifier_ label = "";
+};
+
+using ForInit = std::variant<VarDecl, Expr>;
+
+struct For {
+    std::optional<ForInit> init;
+    std::optional<Expr> condition;
+    std::optional<Expr> post;
+    std::unique_ptr<Stmt> body;
+    Identifier_ label = "";
+};
 
 using BlockItem = std::variant<Stmt, VarDecl>;
 
@@ -99,7 +127,7 @@ struct If {
 };
 
 struct Stmt {
-    std::variant<Return, Expr, Null, If, Block/*, While, ... */> node;
+    std::variant<Return, Expr, Null, If, Block, While, DoWhile, For, Break, Continue> node;
 };
 
 struct Function {
@@ -184,7 +212,20 @@ private:
     // <declaration> ::= "int" <identifier> ["=" <exp>] ";"
     VarDecl parseVarDecl();
 
-    // <statement> ::= "return" <exp> ";" | <exp> ";" | "if" "(" <exp> ")" <statement> ["else" <statement>] | <block> | ";"
+    // <for-init> ::= <declaration> | [ <exp> ] ";"
+    ForInit parseForInit();
+
+    // <statement> ::= 
+    // | "return" <exp> ";" 
+    // | <exp> ";" 
+    // | "if" "(" <exp> ")" <statement> ["else" <statement>] 
+    // | <block> 
+    // | "continue" ";"
+    // | "break" ";"
+    // | "while" "(" <exp> ")" <statement>
+    // | "do" <statement> "while" "(" <exp> ")" ";"
+    // | "for" "(" [ <for-init> | ";" ] [ <exp> ] ";" [ <exp> ] ")" <statement>
+    // | ";"
     Stmt parseStatement();
 
     // <exp> ::= <factor> | <exp> <binop> <exp> | <exp> "?" <exp> ":" <exp>
