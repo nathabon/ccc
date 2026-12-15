@@ -231,8 +231,11 @@ private:
     // <exp> ::= <factor> | <exp> <binop> <exp> | <exp> "?" <exp> ":" <exp>
     Expr parseExpr(int minimumPrecedence = 0);
 
-    // <factor> ::= <int> | <unop> <factor> | "(" <exp> ")" | <identifier> [<unop>]
+    // <factor>  ::= <unop> <factor> | ( "++" | "--" ) <factor> | <primary> { "++" | "--" }
     Factor parseFactor();
+
+    // <primary> ::= <int> | <identifier> | "(" <exp> ")"
+    Factor parsePrimary();
 
     // <identifier>
     Identifier_ parseIdentifier();
@@ -247,7 +250,7 @@ private:
     // | "="
     BinaryOp parseBinop();
 
-    // <unop> ::= "-" | "~" | "!" | "++" | "--"
+    // <unop> ::= "-" | "~" | "!"
     Unary parseUnop();
 
 };

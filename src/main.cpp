@@ -144,7 +144,7 @@ struct TempFileGuard {
 };
 
 int assembleAndLink(OutputPaths paths, StageType endStage = StageType::Link) {
-    std::string oExe = "cc \"" + paths.asmFile.string() + "\" -o \"" + paths.finalFile.string() + "\"" + (endStage == StageType::Object ? "-c" : "");
+    std::string oExe = "cc \"" + paths.asmFile.string() + "\" -o \"" + paths.finalFile.string() + "\"" + (endStage == StageType::Object ? " -c" : "");
 
     if (system(oExe.c_str()) != 0) {
         std::cerr << "failed" << std::endl;

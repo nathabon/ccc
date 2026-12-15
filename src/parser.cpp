@@ -570,20 +570,66 @@ Expr Parser::parseExpr(int minimumPrecedence) {
     return left;
 }
 
-// <factor> ::= <int> | <unop> <factor> | "(" <exp> ")" | <identifier>
+// <factor>  ::= <unop> <factor> | ( "++" | "--" ) <factor> | <primary> { "++" | "--" }
 Factor Parser::parseFactor() {
     return oneOf<Factor>("a factor", {
-
-        // <int>
-        {
-            [](const Token& t) { return t.type == TokenType::LitInt; },
-            [this] { return Factor{Constant{std::stoll(*advance().value)}}; }
-        },
 
         // <unop> <factor>
         {
             [](const Token& t) { return toUnaryOp(t.type).has_value(); },
             [this] { return Factor{parseUnop()}; }
+        },
+
+        // ( "++" | "--" ) <factor>
+        {
+            [](const Token& t) { return t.type == TokenType::ArithmeticIncrement || t.type == TokenType::ArithmeticDecrement; },
+            [this] { 
+                const Token& t = advance();
+                Factor f = parseFactor();
+
+                return Expr(VarAssign(
+                    std::make_unique<Expr>(std::move(f)),
+                    std::make_unique<Expr>(Constant(1)),
+                    t.type == TokenType::ArithmeticIncrement ? BinaryOp::Add : BinaryOp::Subtract
+                )); 
+            },
+        },
+
+        // <primary> { "++" | "--" }
+        {
+            [](const Token&) { return true; },
+            [this] {
+                Factor primary = parsePrimary();
+
+                const Token& t = peek();
+                if (t.type == TokenType::ArithmeticIncrement || t.type == TokenType::ArithmeticDecrement) {
+                    advance();
+                    Expr assign =  Expr(VarAssign(
+                        std::make_unique<Expr>(std::move(primary)),
+                        std::make_unique<Expr>(Constant(1)),
+                        t.type == TokenType::ArithmeticIncrement ? BinaryOp::Add : BinaryOp::Subtract
+                    ));
+                    return Expr(Binary(
+                        t.type == TokenType::ArithmeticIncrement ? BinaryOp::Subtract : BinaryOp::Add,
+                        std::make_unique<Expr>(std::move(assign)),
+                        std::make_unique<Expr>(Constant(1))
+                    ));
+                } else {
+                    return std::move(primary);
+                }
+            }
+        }
+    });
+}
+
+// <primary> ::= <int> | <identifier> | "(" <exp> ")"
+Factor Parser::parsePrimary() {
+    return oneOf<Factor>("a primary ", {
+
+        // <int>
+        {
+            [](const Token& t) { return t.type == TokenType::LitInt; },
+            [this] { return Factor{Constant{std::stoll(*advance().value)}}; }
         },
 
         // "(" <exp> ")"
@@ -605,7 +651,7 @@ Factor Parser::parseFactor() {
                 Identifier_ name = parseIdentifier();
                 return Factor(Var(name)); 
             }
-        },
+        }
     });
 }
 
@@ -626,7 +672,7 @@ BinaryOp Parser::parseBinop() {
     return *toBinaryOp(advance().type);
 }
 
-// <unop> ::= "-" | "~"
+// <unop> ::= "-" | "~" | "!"
 Unary Parser::parseUnop() {
     UnaryOp op = *toUnaryOp(advance().type);
     return Unary{op, std::make_unique<Factor>(parseFactor())};

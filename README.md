@@ -49,7 +49,7 @@ Right now, a code like that is working
 int main() {
   int a = 5;
   int b = 3;
-  for (int i = 0; i > 5; i += 2) {
+  for (int i = 0; i > 5; i++) {
     if (a > b) {
       a += b * 2;
       a ^= b | 1;
@@ -66,13 +66,13 @@ To see all what's working, see [valid tests](/test/valid).
 
 ### Status
 
-I'm currently working on adding if statements and conditional expressions, and adding optimisations to the fix-up pass
+I'm currently working on adding compatibility for x86_64 architectures, and adding functions.
 
 ### Known issues
 
 - Remaider symbol `%` is accepted during the lexer / parser, but is not implemented in the assembly translation
 - Dividing by 0 return 1
-- Tests on MacOs are very slow compared to those on Linux
+- Tests on MacOs are very slow compared to those on Linux, because of `cc` I think
 
 ## Usage
 
@@ -182,15 +182,13 @@ This is the first step, the tokenizer. It's used to check if the syntax of the C
 | Int literal | `[0-9]+\b` |
 | Char literal | none |
 | String literal | none |
-| void Keyword | `void\b` |
-| int Keyword | `int\b` |
-| return Keyword | `return\b` |
-| if Keyword | `if\b` |
-| else Keyword | `else\b` |
+| key Keyword | `key\b` |
 
-The full implementation is in [lexer.hpp](/include/lexer.hpp)
+With a few keywords : `int`, `void`, `return`, `if`, `for`, `while`, `do`, `break`, `continue`...
 
 There are others token, that are self explanatory : `(`, `)`, `{`, `}`, `+`, `-`...
+
+The full implementation is in [lexer.hpp](/include/lexer.hpp)
 
 ### C Formal Grammar
 
@@ -204,9 +202,20 @@ The full implementation is in [parser.hpp](/include/parser.hpp)
 <block-item> ::= <statement> | <declaration>
 <block> ::= "{" {<block-item>} "}"
 <declaration> ::= "int" <identifier> ["=" <exp>] ";"
-<statement> ::= "return" <exp> ";" | <exp> ";" | "if" "(" <exp> ")" <statement> ["else" <statement>] | <block> | ";"
+<statement> ::= 
+  | "return" <exp> ";" 
+  | <exp> ";" 
+  | "if" "(" <exp> ")" <statement> ["else" <statement>] 
+  | <block> 
+  | "continue" ";"
+  | "break" ";"
+  | "while" "(" <exp> ")" <statement>
+  | "do" <statement> "while" "(" <exp> ")" ";"
+  | "for" "(" [ <for-init> | ";" ] [ <exp> ] ";" [ <exp> ] ")" <statement>
+  | ";"
 <exp> ::= <factor> | <exp> <binop> <exp> | <exp> "?" <exp> ":" <exp>
-<factor> ::= <int> | <unop> <factor> | "(" <exp> ")" | <identifier>
+<factor>  ::= <unop> <factor> | ( "++" | "--" ) <factor> | <primary> { "++" | "--" }
+<primary> ::= <int> | <identifier> | "(" <exp> ")"
 
 <unop> ::= "-" | "~" | "!"
 <binop> ::= 
@@ -239,7 +248,8 @@ instruction =
 value = Constant(int) | Var(identifier)
 unary_operator = Complement | Negate | Not
 binary_operator = 
-  | Add | Subtract | Multiply | Divide | Remainder
+  | BitwiseAnd | BitwiseOr | BitwiseXor,
+  | Add | Subtract | Multiply | Divide | Remainder | ShiftLeft | ShiftRight
   | And | Or
   | Equal | NotEqual | GreaterThan | LessThan | GeaterOrEqual | LessOrEqual
 ```
