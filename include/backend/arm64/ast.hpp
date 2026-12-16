@@ -6,6 +6,8 @@
 
 #include "tac.hpp"
 
+namespace backend::arm64 {
+
 // Registers
 enum class RegWidth { W, X };
 
@@ -52,8 +54,6 @@ enum class AsmCond { EQ, NE, LT, LE, GT, GE, LO, LS, HI, HS };
 struct AsmMov      { AsmLoc dst; AsmOperand src; };                   // mov
 struct AsmRet      { };                                               // ret
 
-// TODO: change to custom op later
-
 struct AsmUnary    { UnaryOp op; AsmLoc dst; AsmOperand src; };       // neg, mvn
 
 enum class AsmBinaryOp { Add, Sub, Mul, SDiv, And, Or, Eor, Lsl, Asr };
@@ -96,5 +96,6 @@ struct AsmProgram {
     std::vector<AsmFunctionDefinition> functions;
 };
 
+}
 
 #endif

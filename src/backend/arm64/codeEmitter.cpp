@@ -4,6 +4,7 @@
 #include "backend/arm64/ast.hpp"
 #include "backend/arm64/codeEmitter.hpp"
 
+namespace backend::arm64 {
 
 
 template <class T, class... Ts>
@@ -21,7 +22,7 @@ std::ostream& operator<<(std::ostream& out, const AsmRegister& r) {
     return out;
 }
 
-// todo: deal with mode
+// todo: deal with offset mode
 std::ostream& operator<<(std::ostream& out, const AsmMem& mem) {
     return out << '[' << mem.base << ", #" << mem.offset << ']';
 }
@@ -220,4 +221,6 @@ CodeEmitter& CodeEmitter::operator<<(const AsmProgram& program) {
     
     if (!isMacOS) *this << ".section .note.GNU-stack,\"\",\%progbits\n";
     return *this;
+}
+
 }

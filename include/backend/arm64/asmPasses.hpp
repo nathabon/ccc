@@ -5,6 +5,7 @@
 #include <iostream>
 #include "backend/arm64/ast.hpp"
 
+namespace backend::arm64 {
 
 // Calls f for every operand of the instrcution
 template <typename F>
@@ -37,5 +38,6 @@ void prologuePass(AsmProgram& unc);
 // TODO: add optimisation flag
 void totalPass(AsmProgram& prog);
 
+}
 
 #endif

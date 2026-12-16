@@ -346,7 +346,7 @@ ForInit Parser::parseForInit() {
     }
     Expr exp = parseExpr();
     expect(TokenType::SymSemi);
-    return std::move(exp);
+    return exp;
 }
 
 // <statement> ::= 

@@ -3,11 +3,12 @@
 #define __ARM64__CODE_EMITTER__
 
 
+#include "backend/target.hpp"
 #include "backend/arm64/ast.hpp"
 
+namespace backend::arm64 {
 
 // MARK: Emitter
-
 
 template <class T, class... Ts>
 std::ostream& operator<<(std::ostream& out, const std::variant<T, Ts...>& v);
@@ -23,13 +24,17 @@ std::string printInst(std::string inst, const _AsmReg& a, const _AsmReg& b, cons
 class CodeEmitter {
 private:
     std::ostream& out_;
+    Target target;
     bool isMacOS;
 
     std::string symbolPrefix_;
     std::string labelPrefix_;
 
 public:
-    explicit CodeEmitter(std::ostream& out, bool isMacOS_ = true) : out_(out), isMacOS(isMacOS_), symbolPrefix_(isMacOS_ ? "_" : ""), labelPrefix_(isMacOS_ ? "L" : "L") {}
+    explicit CodeEmitter(std::ostream& out, const Target& target_ = DEFAULT_TARGET) : out_(out), target(target_), isMacOS(target_.os == OperatingSystem::MacOS), symbolPrefix_(target_.os == OperatingSystem::MacOS ? "_" : ""), labelPrefix_(target_.os == OperatingSystem::MacOS ? ".L" : "L") {
+        std::cout << "here" << std::endl;
+        if (target.arch != Architecture::ARM64) throw std::runtime_error("Invalid architecture for ARM64 emitter");
+    }
 
     template <class T>
     requires requires(std::ostream& o, const T& v) { o << v; }
@@ -68,5 +73,7 @@ public:
     CodeEmitter& operator<<(const AsmFunctionDefinition& func);
     CodeEmitter& operator<<(const AsmProgram& program);
 };
+
+}
 
 #endif

@@ -1,10 +1,13 @@
 #include <iostream>
 
 #include "tac.hpp"
+#include "backend/target.hpp"
 #include "backend/arm64/ast.hpp"
 #include "backend/arm64/tacToAsm.hpp"
 
 // MARK: ARM64Lowering
+
+namespace backend::arm64 {
 
 AsmCond ARM64Lowering::fromTAC(const BinaryOp& op) {
     switch (op)
@@ -121,12 +124,15 @@ AsmProgram ARM64Lowering::fromTAC(const TacProgram& c) {
 }
 
 
-// MARK: ARM64FromTAC
+// MARK: FromTAC
 
-AsmProgram ARM64FromTAC(const TacProgram& p) {
+AsmProgram FromTAC(const TacProgram& p) {
     ARM64Lowering lower;
 
     return lower.fromTAC(p);
 }
 
-AsmRegister AsmPC = AsmRegister{RegId::SP};
+// AsmRegister AsmPC = AsmRegister{RegId::SP};
+
+
+}

@@ -1,6 +1,6 @@
 # Cool C Compiler
 
-A C Compiler for ARM64 written in C++.
+A C Compiler for ARM64 / X86_64 written in C++. 
 
 ## Table of Contents
 
@@ -26,25 +26,27 @@ A C Compiler for ARM64 written in C++.
 
 ## Status and features
 
+THe backend for X86_64 is still in development, with heavy limitations. See the table below to see what's working on both architectures. 
+
 ### Features
 
-- [x] `main` function
-- [x] `return` keyword with and int litteral
-- [x] Unary operators (`-`, `~`, ...)
-- [x] Binary arithmetic operators (`+`, `-`, ...)
-- [x] Binary bitwise operators (`&`, `|`, ...)
-- [x] Comparaisons (`<`, `>=`, ...)
-- [x] Logical operators
-- [x] Local variables
-- [x] `if` statements
-- [x] Loops
+- [x] `main` function (ARM64, X86_64)
+- [x] `return` keyword with and int litteral (ARM64, X86_64)
+- [x] Unary operators (`-`, `~`, ...) (ARM64)
+- [x] Binary arithmetic operators (`+`, `-`, ...) (ARM64)
+- [x] Binary bitwise operators (`&`, `|`, ...) (ARM64)
+- [x] Comparaisons (`<`, `>=`, ...) (ARM64)
+- [x] Logical operators (ARM64)
+- [x] Local variables (ARM64)
+- [x] `if` statements (ARM64)
+- [x] Loops (ARM64)
 - [ ] Functions
 - [ ] Other types than `int`(`float`, `char`)
 - [ ] Pointers and arrays
 
 ### What's working ?
 
-Right now, a code like that is working
+Right now, a code like that is working for ARM64
 ```c
 int main() {
   int a = 5;
@@ -62,24 +64,32 @@ int main() {
 }
 ```
 
+and a code like that for X86_64
+```c
+int main() {
+  return 0;
+}
+```
+
 To see all what's working, see [valid tests](/test/valid).
 
 ### Status
 
-I'm currently working on adding compatibility for x86_64 architectures, and adding functions.
+I'm currently working on adding compatibility for X86_64 architectures, and adding functions.
 
 ### Known issues
 
 - Remaider symbol `%` is accepted during the lexer / parser, but is not implemented in the assembly translation
 - Dividing by 0 return 1
 - Tests on MacOs are very slow compared to those on Linux, because of `cc` I think
+- X86_64 is only working for MacOS
 
 ## Usage
 
 The usage is similar to GCC and Clang : `./ccc file.c` to compile, `./ccc file.c -o output`. 
 
 ```
-Usage: ccc [--help] [-o VAR] [-arch VAR] [-target VAR] [--debug] [--no-print] [--save-temps] [[--lex]|[--parse]|[--validate]|[--tac]|[--code-gen]|[-S]|[-c]] files
+Usage: ccc [--help] [--output VAR] [--target VAR] [--debug] [--no-print] [--save-temps] [[--lex]|[--parse]|[--validate]|[--tac]|[--code-gen]|[-S]|[-c]] files
 
 Cool C Compiler v0.0.5. Small C compiler written in C++
 
@@ -88,9 +98,8 @@ Positional arguments:
 
 Optional arguments:
   -h, --help    shows help message and exits 
-  -o            Path of the output file 
-  -arch         Architecture of the output. [nargs=0..1] [default: "arm64"]
-  -target       Target of the output [nargs=0..1] [default: "arm64-macos"]
+  -o, --output  Path of the output file 
+  -t, --target  Target of the output [nargs=0..1] [default: "arm64-linux"]
   --debug       Show debug output 
   --no-print    Removes all the outputs by the compiler, except for errors 
   --save-temps  Save .s and .o files to the current folder 
@@ -100,7 +109,7 @@ Optional arguments:
   --tac         Directs it to run the lexer, parser, semantic analysis and TAC generation but stop before assembly generation 
   --code-gen    Directs it to run the lexer, parser, semantic analysis, TAC generation, and assembly generation, but stop before code emission 
   -S            Directs it to run the lexer, parser, semantic analysis, TAC generation, assembly generation, and ASM file, but stop before object file 
-  -c            Directs it to run the lexer, parser, semantic analysis, TAC generation, assembly generation, ASM file, and Object file, but stop before linker 
+  -c            Directs it to run the lexer , parser, semantic analysis, TAC generation, assembly generation, ASM file, and Object file, but stop before linker 
 
 MIT License
 Copyright © 2026-2027 Bontoux Nathanaël

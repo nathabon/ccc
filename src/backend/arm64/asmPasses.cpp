@@ -3,6 +3,8 @@
 #include "backend/arm64/ast.hpp"
 #include "backend/arm64/asmPasses.hpp"
 
+namespace backend::arm64 {
+
 // MARK: First pass
 
 template <typename F>
@@ -284,4 +286,6 @@ void totalPass(AsmProgram& prog) {
     pseudoReplacementPass(prog);
     fixUpPass(prog);
     prologuePass(prog);
+}
+
 }

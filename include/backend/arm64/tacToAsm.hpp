@@ -6,7 +6,7 @@
 #include "tac.hpp"
 #include "backend/arm64/ast.hpp"
 
-
+namespace backend::arm64 {
 
 class ARM64Lowering {
 private:
@@ -39,9 +39,10 @@ public:
 };
 
 
-// AsmFunctionDefinition ARM64FromTAC(const TacFunction& func);
+// AsmFunctionDefinition FromTAC(const TacFunction& func);
 
-AsmProgram ARM64FromTAC(const TacProgram& c);
+AsmProgram FromTAC(const TacProgram& c);
 
+}
 
 #endif

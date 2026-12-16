@@ -1,11 +1,3 @@
-#ifdef __APPLE__
-#define ARCH_TARGET "arm64-macos"
-#endif
-
-#ifdef __linux__
-#define ARCH_TARGET "arm64-linux"
-#endif
-
 #include <fstream>
 #include <iostream>
 #include <sstream>
@@ -16,14 +8,23 @@
 #include <unistd.h>
 #include "argparse/argparse.hpp"
 
+#include "main.hpp"
 #include "lexer.hpp"
 #include "parser.hpp"
 #include "tac.hpp"
 #include "semantic.hpp"
 
-#include "backend/arm64/tacToAsm.hpp"
-#include "backend/arm64/asmPasses.hpp"
-#include "backend/arm64/codeEmitter.hpp"
+#include "backend/target.hpp"
+
+// #include "backend/arm64/tacToAsm.hpp"
+// #include "backend/arm64/asmPasses.hpp"
+// #include "backend/arm64/codeEmitter.hpp"
+#include "backend/arm64/codeGen.hpp"
+
+// #include "backend/x86_64/tacToAsm.hpp"
+// #include "backend/x86_64/asmPasses.hpp"
+// #include "backend/x86_64/codeEmitter.hpp"
+#include "backend/x86_64/codeGen.hpp"
 
 #define VERSION "0.0.5"
 
@@ -32,16 +33,15 @@
 void parse_args(argparse::ArgumentParser& program) {
     program.add_argument("files");
 
-    program.add_argument("-o")
+    program.add_argument("-o", "--output")
         .help("Path of the output file");
-    program.add_argument("-arch")
-        .help("Architecture of the output.")
-        .default_value(std::string{"arm64"})
-        .choices("arm64", "x86_64", "risc-v");
-    program.add_argument("-target")
+    program.add_argument("-t", "--target")
         .help("Target of the output")
-        .default_value(std::string(ARCH_TARGET))
-        .choices("arm64-macos", "arm64-linux");
+        .default_value([] {
+            auto target = backend::DEFAULT_TARGET;
+            return target.to_string();
+        }())
+        .choices("arm64-macos", "arm64-linux", "x86_64-macos", "x86_64-linux", "x86_64-windows");
     program.add_argument("--debug")
         .help("Show debug output")
         .flag();
@@ -79,23 +79,11 @@ void parse_args(argparse::ArgumentParser& program) {
     program.add_epilog("MIT License\nCopyright © 2026-2027 Bontoux Nathanaël");
 }
 
-enum class StageType {
-    Lexer, Parser, SemanticAnalysis, Tac, Codegen, Assembly, Object, Link 
-};
+
 
 // MARK: Files
 
-namespace fs = std::filesystem;
 
-struct OutputPaths {
-    fs::path cFile;
-    fs::path stem;
-    fs::path finalFile;
-    fs::path asmFile;
-    fs::path objectFile;
-    bool asmIsTemp = false;
-    bool objectIsTemp = false;
-};
 
 OutputPaths makeOutputPaths(const argparse::ArgumentParser& args, StageType endStage) {
     fs::path cFile = fs::path(args.get<std::string>("files"));
@@ -170,16 +158,20 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
+    backend::Target target = backend::DEFAULT_TARGET;
+    if (arg_parser.is_used("--target")) {
+        target = backend::parseTarget(arg_parser.get<std::string>("--target"));
+    }
+
     if (!arg_parser.get<bool>("--no-print")) {
         std::cout << "Welcome to Cool C Compiler v" << VERSION << "! \n\n";
         std::cout << "Compiling " << arg_parser.get("files") << std::endl;
     }
-    
 
     StageType endStage = StageType::Link;
     if (arg_parser.get<bool>("--lex"))           endStage = StageType::Lexer;
     else if (arg_parser.get<bool>("--parse"))    endStage = StageType::Parser;
-    else if (arg_parser.get<bool>("--validate"))    endStage = StageType::SemanticAnalysis;
+    else if (arg_parser.get<bool>("--validate")) endStage = StageType::SemanticAnalysis;
     else if (arg_parser.get<bool>("--tac"))      endStage = StageType::Tac;
     else if (arg_parser.get<bool>("--code-gen")) endStage = StageType::Codegen;
     else if (arg_parser.get<bool>("-S"))         endStage = StageType::Assembly;
@@ -239,33 +231,28 @@ int main(int argc, char* argv[]) {
         }
         if (endStage == StageType::Tac) return EXIT_SUCCESS;
 
-        // Codegen
-        AsmProgram asmProgram = ARM64FromTAC(tacProgram);
-        totalPass(asmProgram);
-        if (debug) {
-            std::cout << "All passes done" << std::endl;
-        }
-        if (endStage == StageType::Codegen) return EXIT_SUCCESS;
+        // Build 
+        try {
+            if (target.arch == backend::Architecture::ARM64) {
+                return backend::arm64::build(tacProgram, paths, target, endStage, debug);
+            } else {
+                return backend::x86_64::build(tacProgram, paths, target, endStage, debug);
+            }
+        } catch (const std::exception& e) { 
+            std::cerr << "Internal compiler error: " << e.what() << std::endl;
 
-
-        // Assembly file
-        {
-            std::ofstream out(paths.asmFile);
-            CodeEmitter emitter(out, arg_parser.get("-target") == "arm64-macos");
-            emitter << asmProgram;
+            return EXIT_FAILURE;
         }
-        if (endStage == StageType::Assembly) return EXIT_SUCCESS;
-        
 
     } catch (const std::exception& e) {
         std::cerr << "Compiling failed due to " << e.what() << std::endl;
 
         return EXIT_FAILURE;
     } catch (...) {
-        std::cerr << "Internal compiler error" << std::endl;
+       std::cerr << "Internal compiler error" << std::endl;
 
-        return EXIT_FAILURE;
+       return EXIT_FAILURE;
     }
 
-    return assembleAndLink(paths, endStage);    
+    return EXIT_SUCCESS;
 }
