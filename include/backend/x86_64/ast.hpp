@@ -50,23 +50,21 @@ struct AsmMov { AsmRegMem dst; AsmRegAll src; };
 
 struct AsmRet { };
 
+struct AsmCdq { };
+struct AsmCqo { };
+
 // Unary instructions
 enum class AsmUnaryOp {
-    Negate,       // neg
-    BitwiseNot,   // not
-    Idiv,         // idiv
-    Increment,    // inc
-    Decrement     // dec
+    Negate, BitwiseNot, Idiv, Increment, Decrement
 };
 
 struct AsmUnary { AsmUnaryOp op; AsmRegMem src; };
 
 // Binary instructions
 enum class AsmBinaryOp {
-    Add, Sub,
-    And, Or, Xor,
+    Add, Sub, Imul,
+    BitwiserAnd, BitwiserOr, BitwiserXor,
     Shl, Shr,
-    Imul
 };
 
 struct AsmBinary {
@@ -92,7 +90,7 @@ struct AsmJumpNZero { std::string target; };
 
 
 using AsmInstruction = std::variant<
-    AsmRet,
+    AsmRet, AsmCdq, AsmCqo,
     AsmUnary, AsmBinary,
     // AsmCmp, AsmSetCond,
     AsmLabel, //AsmBranch, AsmCondBranch, AsmBranchZero, AsmBranchNZero, AsmCall,

@@ -5,6 +5,7 @@
 ccc
 
 /bin/*
+*.c
 *.s
 *.asm
 *.o

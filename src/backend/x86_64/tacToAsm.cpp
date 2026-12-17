@@ -48,12 +48,44 @@ void X86_64Lowering::fromTAC(const TacUnary& u) {
     push(AsmUnary{fromTAC(u.op), dst});
 }
 
-AsmBinaryOp X86_64Lowering::fromTAC(const BinaryOp&) {
-    throw std::runtime_error("Binary not implemented");
+AsmBinaryOp X86_64Lowering::fromTAC(const BinaryOp& op) {
+    switch (op)
+    {
+    case BinaryOp::Add:        return AsmBinaryOp::Add;
+    case BinaryOp::Subtract:   return AsmBinaryOp::Sub;
+    case BinaryOp::Multiply:   return AsmBinaryOp::Imul;
+    case BinaryOp::BitwiseAnd: return AsmBinaryOp::BitwiserAnd;
+    case BinaryOp::BitwiseOr:  return AsmBinaryOp::BitwiserOr;
+    case BinaryOp::BitwiseXor: return AsmBinaryOp::BitwiserXor;
+    case BinaryOp::ShiftLeft:  return AsmBinaryOp::Shl;
+    case BinaryOp::ShiftRight: return AsmBinaryOp::Shr;
+    
+    default:
+        throw std::runtime_error("TacBinaryOp Not implemented");
+    }
 }
 
-void X86_64Lowering::fromTAC(const TacBinary&) {
-    throw std::runtime_error("TacBinary Not implemented");
+void X86_64Lowering::fromTAC(const TacBinary& b) {
+    if (b.op == BinaryOp::Divide || b.op == BinaryOp::Remainder) {
+        AsmRegister EAX{RegId::rax, RegWidth::l};
+        AsmRegister ECX{RegId::rcx, RegWidth::l};
+
+        push(AsmMov(EAX, fromTAC(b.left)));
+        push(AsmCdq());
+        push(AsmMov(ECX, fromTAC(b.right)));
+
+        push(AsmUnary(AsmUnaryOp::Idiv, ECX));
+        push(AsmMov(fromTAC(b.dst), b.op == BinaryOp::Divide ? EAX : ECX ));
+    } else {
+        // We want .dst = .left
+        AsmPseudo dst = fromTAC(b.dst);
+
+        // Move .left into .dst
+        push(AsmMov(dst, fromTAC(b.left)));
+        // Apply binary operation with right operand
+        push(AsmBinary{fromTAC(b.op), dst, fromTAC(b.right)});
+    }
+    
 }
 
 void X86_64Lowering::fromTAC(const TacCopy&) {

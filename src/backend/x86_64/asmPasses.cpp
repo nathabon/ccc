@@ -16,6 +16,10 @@ void fetchEachOperand(AsmMov& mov, F&& f) {
 
 template <typename F>
 void fetchEachOperand(AsmRet&, F&&) { }
+template <typename F>
+void fetchEachOperand(AsmCdq&, F&&) { }
+template <typename F>
+void fetchEachOperand(AsmCqo&, F&&) { }
 
 template <typename F>
 void fetchEachOperand(AsmCmp& cmp, F&& f) {
@@ -149,6 +153,19 @@ void fixUp(const AsmUnary& u, std::vector<AsmInstruction>& out) {
     out.push_back(u);
 }
 
+void fixUpMul(const AsmBinary& b, std::vector<AsmInstruction>& out) {
+    auto* dst = std::get_if<AsmMem>(&b.dst);
+
+    DstPlan dst_ = dstReg(*dst, R10);
+    if (dst_.mem.has_value()) {
+        out.push_back(AsmMov(R10, dst_.mem.value()));
+        out.push_back(AsmBinary(b.op, R10, b.src));
+        finishDst(dst_, out);
+    } else {
+        throw std::runtime_error("no value");
+    }
+}
+
 // Binary needs .dst = Reg | Mem and .src = Reg | Mem | Imm but not both Mem
 void fixUp(const AsmBinary& b, std::vector<AsmInstruction>& out) {
     auto* dst = std::get_if<AsmMem>(&b.dst);
@@ -159,6 +176,8 @@ void fixUp(const AsmBinary& b, std::vector<AsmInstruction>& out) {
         std::visit([&](const auto& srcReg) {
             out.push_back(AsmBinary{b.op, *dst, srcReg});
         }, reg);
+    } else if (b.op == AsmBinaryOp::Imul && dst) {
+        fixUpMul(b, out);
     } else {
         out.push_back(b);
     }
@@ -167,6 +186,8 @@ void fixUp(const AsmBinary& b, std::vector<AsmInstruction>& out) {
 // do nothing, already good
 
 void fixUp(const AsmRet& r,        std::vector<AsmInstruction>& out) { out.push_back(r); }
+void fixUp(const AsmCdq& c,        std::vector<AsmInstruction>& out) { out.push_back(c); }
+void fixUp(const AsmCqo& c,        std::vector<AsmInstruction>& out) { out.push_back(c); }
 void fixUp(const AsmLabel& l,      std::vector<AsmInstruction>& out) { out.push_back(l); }
 
 // replace instructions by the new ones

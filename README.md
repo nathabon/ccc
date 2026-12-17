@@ -33,7 +33,7 @@ The backend for X86_64 is still in development, with heavy limitations. See the 
 - [x] `main` function (ARM64, X86_64)
 - [x] `return` keyword with and int litteral (ARM64, X86_64)
 - [x] Unary operators (`-`, `~`, ...) (ARM64, X86_64)
-- [x] Binary arithmetic operators (`+`, `-`, ...) (ARM64)
+- [x] Binary arithmetic operators (`+`, `-`, ...) (ARM64, X86_64)
 - [x] Binary bitwise operators (`&`, `|`, ...) (ARM64)
 - [x] Comparaisons (`<`, `>=`, ...) (ARM64)
 - [x] Logical operators (ARM64)
@@ -68,7 +68,7 @@ int main() {
 and a code like that for X86_64
 ```c
 int main() {
-  return 0;
+  return 3 + 3 * 4 - 1;
 }
 ```
 

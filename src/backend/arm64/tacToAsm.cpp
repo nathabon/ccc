@@ -51,11 +51,11 @@ void ARM64Lowering::fromTAC(const TacReturn& ret) {
     push(AsmRet());
 }
 
-// TODO: add Not operator
 void ARM64Lowering::fromTAC(const TacUnary& u) {
     push(AsmUnary(u.op, fromTAC(u.dst), fromTAC(u.src)));
 }
 
+// TODO: optimise with index rather than if
 void ARM64Lowering::fromTAC(const TacBinary& b) {
     switch (b.op)
     {

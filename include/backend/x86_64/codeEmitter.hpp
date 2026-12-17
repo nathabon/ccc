@@ -57,6 +57,8 @@ public:
     CodeEmitter& operator<<(const AsmPseudo& p);
 
     CodeEmitter& operator<<(const AsmRet&);
+    CodeEmitter& operator<<(const AsmCdq&);
+    CodeEmitter& operator<<(const AsmCqo&);
 
     CodeEmitter& operator<<(const AsmUnary& u);
     CodeEmitter& operator<<(const AsmBinary& u);

@@ -121,7 +121,15 @@ CodeEmitter& CodeEmitter::operator<<(const std::variant<Ts...>& v) {
 }
 
 CodeEmitter& CodeEmitter::operator<<(const AsmRet&) {
-    return *this << "    ret";
+    return add("    ", "ret");
+}
+
+CodeEmitter& CodeEmitter::operator<<(const AsmCdq&) {
+    return add("    ", "cdq");
+}
+
+CodeEmitter& CodeEmitter::operator<<(const AsmCqo&) {
+    return add("    ", "cqo");
 }
 
 CodeEmitter& CodeEmitter::operator<<(const AsmLabel& l) {
