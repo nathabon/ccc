@@ -250,7 +250,7 @@ Token Parser::expect(TokenType type) {
     const Token& t = peek();
     if (t.type != type) {
         std::ostringstream msg;
-        msg << "expected " << type << " but got " << t.type << "la " << t.value.value();
+        msg << "expected " << type << " but got " << t.type;
         throw std::runtime_error(msg.str());
     }
     ++pos;

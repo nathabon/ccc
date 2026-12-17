@@ -20,49 +20,60 @@ AsmPseudo X86_64Lowering::fromTAC(const TacVariable& v) {
     return AsmPseudo(v.name);
 }
 
-AsmOperand X86_64Lowering::fromTAC(const TacValue& v) {
-    return std::visit([this](auto& value) -> AsmOperand { return fromTAC(value); }, v);
+AsmRegAll X86_64Lowering::fromTAC(const TacValue& v) {
+    return std::visit([this](auto& value) -> AsmRegAll { return fromTAC(value); }, v);
 }
+
 
 void X86_64Lowering::fromTAC(const TacReturn& ret) {
-    std::cout << "here" << std::endl;
-    AsmOperand op = fromTAC(ret.value);
-    std::cout << "op get" << std::endl;
+    AsmRegAll op = fromTAC(ret.value);
     push(AsmMov(AsmRegister(RegId::rax), op));
     push(AsmRet());
-    std::cout << "pushed" << std::endl;
 }
 
-void X86_64Lowering::fromTAC(const TacUnary&) {
-    throw std::runtime_error("Not implemented");
+AsmUnaryOp X86_64Lowering::fromTAC(const UnaryOp& op) {
+    switch (op)
+    {
+    case UnaryOp::BitwiseNot: return AsmUnaryOp::BitwiseNot;
+    case UnaryOp::Sub: return AsmUnaryOp::Negate;
+    
+    default:
+        throw std::runtime_error("Unary op not supported");
+    }
 }
 
-void X86_64Lowering::fromTAC(const BinaryOp&) {
-    throw std::runtime_error("Not implemented");
+void X86_64Lowering::fromTAC(const TacUnary& u) {
+    AsmPseudo dst = fromTAC(u.dst);
+    push(AsmMov(dst, fromTAC(u.src)));
+    push(AsmUnary{fromTAC(u.op), dst});
+}
+
+AsmBinaryOp X86_64Lowering::fromTAC(const BinaryOp&) {
+    throw std::runtime_error("Binary not implemented");
 }
 
 void X86_64Lowering::fromTAC(const TacBinary&) {
-    throw std::runtime_error("Not implemented");
+    throw std::runtime_error("TacBinary Not implemented");
 }
 
 void X86_64Lowering::fromTAC(const TacCopy&) {
-    throw std::runtime_error("Not implemented");
+    throw std::runtime_error("TacCopy Not implemented");
 }
 
 void X86_64Lowering::fromTAC(const TacLabel&) {
-    throw std::runtime_error("Not implemented");
+    throw std::runtime_error("TacLabel Not implemented");
 }
 
 void X86_64Lowering::fromTAC(const TacJump&) {
-    throw std::runtime_error("Not implemented");
+    throw std::runtime_error("TacJump Not implemented");
 }
 
 void X86_64Lowering::fromTAC(const TacJumpIfZero&) {
-    throw std::runtime_error("Not implemented");
+    throw std::runtime_error("TacJumpIfZero Not implemented");
 }
 
 void X86_64Lowering::fromTAC(const TacJumpIfNotZero&) {
-    throw std::runtime_error("Not implemented");
+    throw std::runtime_error("TacJumpIfNotZero Not implemented");
 }
 
 void X86_64Lowering::fromTAC(const TacInstruction& inst) {

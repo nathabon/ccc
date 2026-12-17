@@ -74,7 +74,16 @@ std::ostream& operator<<(std::ostream& out, const AsmPseudo& p) {
 }
 
 std::ostream& operator<<(std::ostream& out, const AsmMem& m) {
-    return out << "[" << m.base << "+" << m.offset << "]";
+    std::string size;
+    switch (m.base.width)
+    {
+    case RegWidth::l: size = "dword"; break;
+    case RegWidth::q: size = "qword"; break;
+    
+    default:
+        break;
+    }
+    return out << size << " [" << m.base << "+" << m.offset << "]";
 }
 
 template <Streamable TInst, Streamable TArg>
@@ -112,7 +121,7 @@ CodeEmitter& CodeEmitter::operator<<(const std::variant<Ts...>& v) {
 }
 
 CodeEmitter& CodeEmitter::operator<<(const AsmRet&) {
-    return *this << "ret";
+    return *this << "    ret";
 }
 
 CodeEmitter& CodeEmitter::operator<<(const AsmLabel& l) {
@@ -134,13 +143,13 @@ CodeEmitter& CodeEmitter::operator<<(const AsmMov& mov) {
 }
 
 std::ostream& operator<<(std::ostream& out, const AsmUnaryOp& op) {
-    const std::vector<std::string> names = {"neg", "idiv", "inc", "dec"};
+    const std::vector<std::string> names = {"neg", "not", "idiv", "inc", "dec"};
 
     return out << names[(int)op];
 }
 
 CodeEmitter& CodeEmitter::operator<<(const AsmUnary& u) {
-    return add(u.op, " ", u.src);
+    return add("    ", u.op, " ", u.src);
 }
 
 std::ostream& operator<<(std::ostream& out, const AsmBinaryOp& op) {
@@ -150,23 +159,24 @@ std::ostream& operator<<(std::ostream& out, const AsmBinaryOp& op) {
 }
 
 CodeEmitter& CodeEmitter::operator<<(const AsmJump&) {
-    throw std::runtime_error("Not implemented");
+    throw std::runtime_error("AsmJump Not implemented");
     // return add(printInst(b.op, b.dst, b.src));
 }
 
 CodeEmitter& CodeEmitter::operator<<(const AsmJumpZero&) {
-    throw std::runtime_error("Not implemented");
+    throw std::runtime_error("AsmJumpZero Not implemented");
     // return add(printInst(b.op, b.dst, b.src));
 }
 
 CodeEmitter& CodeEmitter::operator<<(const AsmJumpNZero&) {
-    throw std::runtime_error("Not implemented");
+    throw std::runtime_error(" AsmJumpNZeroNot implemented");
     // return add(printInst(b.op, b.dst, b.src));
 }
 
-CodeEmitter& CodeEmitter::operator<<(const AsmBinary&) {
-    throw std::runtime_error("Not implemented");
-    // return add(printInst(b.op, b.dst, b.src));
+CodeEmitter& CodeEmitter::operator<<(const AsmBinary& b) {
+    std::cerr << b.op << std::endl;
+    // throw std::runtime_error(" AsmBinaryNot implemented");
+    return add(printInst(b.op, b.dst, b.src));
 }
 
 // CodeEmitter* 

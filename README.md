@@ -26,13 +26,13 @@ A C Compiler for ARM64 / X86_64 written in C++.
 
 ## Status and features
 
-THe backend for X86_64 is still in development, with heavy limitations. See the table below to see what's working on both architectures. 
+The backend for X86_64 is still in development, with heavy limitations. See the table below to see what's working on both architectures. 
 
 ### Features
 
 - [x] `main` function (ARM64, X86_64)
 - [x] `return` keyword with and int litteral (ARM64, X86_64)
-- [x] Unary operators (`-`, `~`, ...) (ARM64)
+- [x] Unary operators (`-`, `~`, ...) (ARM64, X86_64)
 - [x] Binary arithmetic operators (`+`, `-`, ...) (ARM64)
 - [x] Binary bitwise operators (`&`, `|`, ...) (ARM64)
 - [x] Comparaisons (`<`, `>=`, ...) (ARM64)
@@ -41,6 +41,7 @@ THe backend for X86_64 is still in development, with heavy limitations. See the 
 - [x] `if` statements (ARM64)
 - [x] Loops (ARM64)
 - [ ] Functions
+- [ ] Better error management and report
 - [ ] Other types than `int`(`float`, `char`)
 - [ ] Pointers and arrays
 

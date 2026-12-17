@@ -115,8 +115,8 @@ constexpr AsmRegister W9{RegId::X9,  RegWidth::W};
 constexpr AsmRegister W10{RegId::X10, RegWidth::W};
 
 
-// helper for .src for operations
-// add load / store in op = Mem | Imm
+// helper for .src for operations who need op = Reg
+// add load / store if op = Mem | Imm
 AsmRegister inReg(const AsmOperand& op, AsmRegister scratch, std::vector<AsmInstruction>& out) {
     // If Reg, good
     if (auto* r = std::get_if<AsmRegister>(&op)) return *r;
@@ -154,7 +154,7 @@ struct DstPlan {
     std::optional<AsmMem> mem; // if .dst in Mem
 };
 
-// helper for .dst for operation -> need Reg
+// helper for .dst for operation who need Reg
 DstPlan dstReg(const AsmLoc& dst, AsmRegister scratch) {
     // If Reg, no need to store
     if (auto* r = std::get_if<AsmRegister>(&dst)) return { *r, std::nullopt };

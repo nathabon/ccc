@@ -38,27 +38,57 @@ struct AsmMem {
     AddrMode mode = AddrMode::Offset;
 };
 
-using AsmLoc = std::variant<AsmRegister, AsmPseudo>;             // Can write
-using AsmOperand = std::variant<AsmRegister, AsmPseudo, AsmImm>; // Can read
-using _AsmReg = std::variant<AsmRegister, AsmPseudo, AsmImm, AsmMem, AsmLoc, AsmOperand>;
+using AsmRegImm = std::variant<AsmPseudo, AsmRegister, AsmImm>;
+using AsmRegAll = std::variant<AsmPseudo, AsmRegister, AsmImm, AsmMem>;
+using AsmRegMem = std::variant<AsmPseudo, AsmRegister, AsmMem>;
 
 
 // Instructions
-struct AsmMov      { AsmRegister dst; AsmOperand src; };                   // mov
-struct AsmRet      { };       
+// Instructions
 
-enum class AsmUnaryOp { Negate, Idiv, Increment, Decrement };
-struct AsmUnary       { AsmUnaryOp op; _AsmReg src; };       // neg, idiv, inc, dec
+struct AsmMov { AsmRegMem dst; AsmRegAll src; };
 
-enum class AsmBinaryOp { Add, Sub, Imul, And, Or, Xor, Shl, Shr };
-struct AsmBinary       { AsmBinaryOp op; AsmLoc dst; _AsmReg src; };
+struct AsmRet { };
 
+// Unary instructions
+enum class AsmUnaryOp {
+    Negate,       // neg
+    BitwiseNot,   // not
+    Idiv,         // idiv
+    Increment,    // inc
+    Decrement     // dec
+};
+
+struct AsmUnary { AsmUnaryOp op; AsmRegMem src; };
+
+// Binary instructions
+enum class AsmBinaryOp {
+    Add, Sub,
+    And, Or, Xor,
+    Shl, Shr,
+    Imul
+};
+
+struct AsmBinary {
+    AsmBinaryOp op;
+    AsmRegMem dst;
+    AsmRegAll src;
+};
+
+struct AsmCmp {
+    AsmRegAll lhs;
+    AsmRegAll rhs;
+};
+
+struct AsmTest {
+    AsmRegAll lhs;
+    AsmRegAll rhs;
+};
 
 struct AsmLabel { std::string name; };
-struct AsmJump  { std::string target; };                       // jmp
-// struct AsmCondJump  { AsmCond cond; std::string target; };     // jcc
-struct AsmJumpZero  { _AsmReg cond; std::string target; }; // je / jz
-struct AsmJumpNZero { _AsmReg cond; std::string target; }; // jne / jnz
+struct AsmJump { std::string target; };
+struct AsmJumpZero { std::string target; };
+struct AsmJumpNZero { std::string target; };
 
 
 using AsmInstruction = std::variant<
@@ -66,7 +96,7 @@ using AsmInstruction = std::variant<
     AsmUnary, AsmBinary,
     // AsmCmp, AsmSetCond,
     AsmLabel, //AsmBranch, AsmCondBranch, AsmBranchZero, AsmBranchNZero, AsmCall,
-    AsmMov //AsmLoad, AsmStore, AsmLoadPair, AsmStorePair
+    AsmMov
 >;
 
 

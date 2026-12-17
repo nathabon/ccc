@@ -21,7 +21,7 @@ struct Constant {
 };
 
 enum class UnaryOp {
-    Sub, BitwiseNot, Not,// Increment, Decrement
+    Sub, BitwiseNot, Not,
 };
 
 struct Expr;

@@ -32,7 +32,6 @@ private:
 
 public:
     explicit CodeEmitter(std::ostream& out, const Target& target_ = DEFAULT_TARGET) : out_(out), target(target_), isMacOS(target_.os == OperatingSystem::MacOS), symbolPrefix_(target_.os == OperatingSystem::MacOS ? "_" : ""), labelPrefix_(target_.os == OperatingSystem::MacOS ? ".L" : "L") {
-        std::cout << "here" << std::endl;
         if (target.arch != Architecture::ARM64) throw std::runtime_error("Invalid architecture for ARM64 emitter");
     }
 

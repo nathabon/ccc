@@ -132,7 +132,5 @@ AsmProgram FromTAC(const TacProgram& p) {
     return lower.fromTAC(p);
 }
 
-// AsmRegister AsmPC = AsmRegister{RegId::SP};
-
 
 }

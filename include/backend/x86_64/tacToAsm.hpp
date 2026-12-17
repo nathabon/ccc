@@ -14,20 +14,21 @@ private:
 
     AsmInstruction push(const AsmInstruction& inst);
 
-    AsmImm     fromTAC(const TacConstant& c);   
-    AsmPseudo  fromTAC(const TacVariable& v);
-    AsmOperand fromTAC(const TacValue& v);
-    void       fromTAC(const TacReturn& ret);
-    void       fromTAC(const TacUnary& u);
-    void       fromTAC(const BinaryOp& op);
-    void       fromTAC(const TacBinary& b);
-    void       fromTAC(const TacCopy& c);
-    void       fromTAC(const TacLabel& l);
-    void       fromTAC(const TacJump& j);
-    void       fromTAC(const TacJumpIfZero& j);
-    void       fromTAC(const TacJumpIfNotZero& j);
-    void       fromTAC(const TacInstruction& inst);
-    void       fromTAC(const std::vector<TacInstruction>& insts);
+    AsmImm      fromTAC(const TacConstant& c);   
+    AsmPseudo   fromTAC(const TacVariable& v);
+    AsmRegAll   fromTAC(const TacValue& v);
+    AsmUnaryOp  fromTAC(const UnaryOp& op);
+    AsmBinaryOp fromTAC(const BinaryOp& op);
+    void        fromTAC(const TacReturn& ret);
+    void        fromTAC(const TacUnary& u);
+    void        fromTAC(const TacBinary& b);
+    void        fromTAC(const TacCopy& c);
+    void        fromTAC(const TacLabel& l);
+    void        fromTAC(const TacJump& j);
+    void        fromTAC(const TacJumpIfZero& j);
+    void        fromTAC(const TacJumpIfNotZero& j);
+    void        fromTAC(const TacInstruction& inst);
+    void        fromTAC(const std::vector<TacInstruction>& insts);
 
 public:
 
