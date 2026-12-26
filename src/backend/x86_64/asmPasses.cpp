@@ -38,9 +38,27 @@ void fetchEachOperand(AsmBinary& bin, F&& f) {
     f(bin.src);
 }
 
+
+template <typename F>
+void fetchEachOperand(AsmSetCond& s, F&& f) { 
+    f(s.dst);
+}
+
 template <typename F>
 void fetchEachOperand(AsmLabel&, F&&) { }
 
+template <typename F>
+void fetchEachOperand(AsmJump&, F&&) { }
+
+template <typename F>
+void fetchEachOperand(AsmJumpZero& j, F&& f) {
+    f(j.cond);
+}
+
+template <typename F>
+void fetchEachOperand(AsmJumpNZero& j, F&& f) {
+    f(j.cond);
+}
 
 
 template <typename F>
@@ -49,7 +67,7 @@ void forEachOperand(AsmInstruction& inst, F&& f) {
 }
 
 
-constexpr AsmRegister SP{RegId::rsp};
+constexpr AsmRegister RSP{RegId::rsp};
 
 void pseudoReplacementPass(AsmFunctionDefinition& func) {
     std::map<std::string, int> pseudoMap = {};
@@ -69,7 +87,7 @@ void pseudoReplacementPass(AsmFunctionDefinition& func) {
                     stack += 8;   
                 }
 
-                operand = AsmMem(SP, offset);
+                operand = AsmMem(RSP, offset);
             }
             
         });
@@ -183,12 +201,51 @@ void fixUp(const AsmBinary& b, std::vector<AsmInstruction>& out) {
     }
 }
 
+// Comparaisons needs .dst = Reg | Mem and .src = Reg | Mem | Imm but not both Mem
+void fixUp(const AsmCmp& c, std::vector<AsmInstruction>& out) {
+    auto* left = std::get_if<AsmMem>(&c.lhs);
+    auto* right = std::get_if<AsmMem>(&c.rhs);
+
+    if (left && right) {
+        AsmRegImm reg = srcReg(c.rhs, R10, out);
+        std::visit([&](const auto& srcReg) {
+            out.push_back(AsmCmp{*left, srcReg});
+        }, reg);
+    } else if (auto* left = std::get_if<AsmImm>(&c.lhs)) {
+        out.push_back(AsmMov(R10, *left));
+        out.push_back(AsmCmp{R10, c.rhs});
+
+    } else {
+        out.push_back(c);
+    }
+}
+
+// SetCond need .dst = Reg 8 bit
+void fixUp(const AsmSetCond& s, std::vector<AsmInstruction>& out) {
+    if (auto* dst = std::get_if<AsmMem>(&s.dst)) {
+        AsmMem mem = *dst;
+        mem.base.width = RegWidth::b;
+        out.push_back(AsmSetCond{s.cmp, mem});
+    } else {
+        out.push_back(s);
+    }
+}
+
+void fixUp(const AsmJumpZero& j, std::vector<AsmInstruction>& out) {
+    out.push_back(j);
+}
+
+void fixUp(const AsmJumpNZero& j, std::vector<AsmInstruction>& out) {
+    out.push_back(j);
+}
+
 // do nothing, already good
 
-void fixUp(const AsmRet& r,        std::vector<AsmInstruction>& out) { out.push_back(r); }
-void fixUp(const AsmCdq& c,        std::vector<AsmInstruction>& out) { out.push_back(c); }
-void fixUp(const AsmCqo& c,        std::vector<AsmInstruction>& out) { out.push_back(c); }
-void fixUp(const AsmLabel& l,      std::vector<AsmInstruction>& out) { out.push_back(l); }
+void fixUp(const AsmRet& r,   std::vector<AsmInstruction>& out) { out.push_back(r); }
+void fixUp(const AsmCdq& c,   std::vector<AsmInstruction>& out) { out.push_back(c); }
+void fixUp(const AsmCqo& c,   std::vector<AsmInstruction>& out) { out.push_back(c); }
+void fixUp(const AsmLabel& l, std::vector<AsmInstruction>& out) { out.push_back(l); }
+void fixUp(const AsmJump& j,  std::vector<AsmInstruction>& out) { out.push_back(j); }
 
 // replace instructions by the new ones
 void fixUpPass(AsmFunctionDefinition& func) {
@@ -207,8 +264,8 @@ void fixUpPass(AsmProgram& program) {
 // MARK: Third pass
 
 void prologuePass(AsmFunctionDefinition& func) {
-    AsmInstruction prol{AsmBinary(AsmBinaryOp::Sub, SP, AsmImm(func.stackSize))};
-    AsmInstruction epil{AsmBinary(AsmBinaryOp::Add, SP, AsmImm(func.stackSize))};
+    AsmInstruction prol{AsmBinary(AsmBinaryOp::Sub, RSP, AsmImm(func.stackSize))};
+    AsmInstruction epil{AsmBinary(AsmBinaryOp::Add, RSP, AsmImm(func.stackSize))};
 
     func.instructions.insert(func.instructions.begin(), prol);
 

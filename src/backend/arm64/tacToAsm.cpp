@@ -92,12 +92,10 @@ void ARM64Lowering::fromTAC(const TacJump& l) {
 
 void ARM64Lowering::fromTAC(const TacJumpIfZero& l) {
     push(AsmBranchZero(fromTAC(l.condition), l.target));
-    // push(AsmBranch(l.target));
 }
 
 void ARM64Lowering::fromTAC(const TacJumpIfNotZero& l) {
     push(AsmBranchNZero(fromTAC(l.condition), l.target));
-    // push(AsmBranch(l.target));
 }
 
 void ARM64Lowering::fromTAC(const TacInstruction& inst) {

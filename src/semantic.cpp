@@ -167,12 +167,10 @@ void LoopLabeling::loopLabeling(DoWhile& w, std::string) {
 
 void LoopLabeling::loopLabeling(For& f, std::string) {
     f.label = "for_" + std::to_string(temp++);
-    // std::cout << "setting label to " << f.label;
     loopLabeling(*f.body, f.label);
 }
 
 void LoopLabeling::loopLabeling(Stmt& s, std::string label) {
-    // std::cout << "receiving " << label;
     std::visit([this, &label](auto& node) { loopLabeling(node, label); }, s.node);
 }
 

@@ -48,25 +48,67 @@ void X86_64Lowering::fromTAC(const TacUnary& u) {
     push(AsmUnary{fromTAC(u.op), dst});
 }
 
+// TODO: do same for ARM64 
+// 0 : None - 1 : AsmBinaryOP - 2 : Assign - 3 : Comp - 4 : AsmUnaryOp
+constexpr int binaryOpCategory[] = { 
+    1, 1, 1,             // BitwiseAnd, BitwiseOr, BitwiseXor,
+    2, 2, 2,             // IBitwiseAnd, IBitwiseOr, IBitwiseXor,
+    1, 1, 1, 4, 4, 1, 1, // Add, Subtract, Multiply, Divide, Remainder, ShiftLeft, ShiftRight,
+    2, 2, 2, 2, 2, 2, 2, // IAdd, ISubtract, IMultiply, IDivide, IRemainder, IShiftLeft, IShiftRight,
+    3, 3,                // And, Or,
+    3, 3, 3, 3, 3, 3,    // Equal, NotEqual, GreaterThan, LessThan, GeaterOrEqual, LessOrEqual, Condition,
+    3                    // Assign
+};
+
+const std::vector<std::variant<AsmBinaryOp, AsmUnaryOp, AsmCmpOp>> binaryOpSwitch = {
+    AsmBinaryOp::BitwiseAnd, AsmBinaryOp::BitwiseOr, AsmBinaryOp::BitwiseXor,
+    AsmBinaryOp::BitwiseAnd, AsmBinaryOp::BitwiseOr, AsmBinaryOp::BitwiseXor,
+    AsmBinaryOp::Add, AsmBinaryOp::Sub, AsmBinaryOp::Imul, AsmUnaryOp::Idiv, AsmUnaryOp::Idiv, AsmBinaryOp::Shl, AsmBinaryOp::Shr,
+    AsmBinaryOp::Add, AsmBinaryOp::Sub, AsmBinaryOp::Imul, AsmUnaryOp::Idiv, AsmUnaryOp::Idiv, AsmBinaryOp::Shl, AsmBinaryOp::Shr,
+    AsmBinaryOp::Add, AsmBinaryOp::Add, // placeholders
+    AsmCmpOp::Equal, AsmCmpOp::NotEqual, AsmCmpOp::Greater, AsmCmpOp::Less, AsmCmpOp::GreaterEqual, AsmCmpOp::LessEqual,
+    AsmBinaryOp::Add,
+};
+
 AsmBinaryOp X86_64Lowering::fromTAC(const BinaryOp& op) {
-    switch (op)
-    {
-    case BinaryOp::Add:        return AsmBinaryOp::Add;
-    case BinaryOp::Subtract:   return AsmBinaryOp::Sub;
-    case BinaryOp::Multiply:   return AsmBinaryOp::Imul;
-    case BinaryOp::BitwiseAnd: return AsmBinaryOp::BitwiserAnd;
-    case BinaryOp::BitwiseOr:  return AsmBinaryOp::BitwiserOr;
-    case BinaryOp::BitwiseXor: return AsmBinaryOp::BitwiserXor;
-    case BinaryOp::ShiftLeft:  return AsmBinaryOp::Shl;
-    case BinaryOp::ShiftRight: return AsmBinaryOp::Shr;
-    
-    default:
-        throw std::runtime_error("TacBinaryOp Not implemented");
+    const auto index = static_cast<std::size_t>(op);
+    if (index < binaryOpSwitch.size()) {
+        if (const auto* b = std::get_if<AsmBinaryOp>(&binaryOpSwitch[index])) return *b;
     }
+    throw std::runtime_error("This element is not an AsmBinaryOp or not implemented"); 
 }
 
+
 void X86_64Lowering::fromTAC(const TacBinary& b) {
-    if (b.op == BinaryOp::Divide || b.op == BinaryOp::Remainder) {
+    switch (binaryOpCategory[(int)b.op])
+    {
+    // AsmBinaryOp
+    case 1:
+    {
+        // We want .dst = .left
+        AsmPseudo dst = fromTAC(b.dst);
+
+        // Move .left into .dst
+        push(AsmMov(dst, fromTAC(b.left)));
+        // Apply binary operation with right operand
+        push(AsmBinary{fromTAC(b.op), dst, fromTAC(b.right)});
+        break;
+    }
+    
+    // Comparaison
+    case 3:
+        push(AsmCmp(fromTAC(b.left), fromTAC(b.right)));
+        if (auto* op = std::get_if<AsmCmpOp>(&binaryOpSwitch[(int)(b.op)])) {
+            AsmPseudo dst = fromTAC(b.dst);
+            push(AsmMov(dst, AsmImm(0)));
+            push(AsmSetCond(*op, dst));
+        }
+        std::cout << "here " << std::endl;
+        break;
+
+    // AsmUnaryOp
+    case 4:
+    {
         AsmRegister EAX{RegId::rax, RegWidth::l};
         AsmRegister ECX{RegId::rcx, RegWidth::l};
 
@@ -76,36 +118,36 @@ void X86_64Lowering::fromTAC(const TacBinary& b) {
 
         push(AsmUnary(AsmUnaryOp::Idiv, ECX));
         push(AsmMov(fromTAC(b.dst), b.op == BinaryOp::Divide ? EAX : ECX ));
-    } else {
-        // We want .dst = .left
-        AsmPseudo dst = fromTAC(b.dst);
-
-        // Move .left into .dst
-        push(AsmMov(dst, fromTAC(b.left)));
-        // Apply binary operation with right operand
-        push(AsmBinary{fromTAC(b.op), dst, fromTAC(b.right)});
+        break;
     }
     
+    default:
+        throw std::runtime_error("BinaryOp not implemented");
+    }
 }
 
-void X86_64Lowering::fromTAC(const TacCopy&) {
-    throw std::runtime_error("TacCopy Not implemented");
+void X86_64Lowering::fromTAC(const TacCopy& c) {
+    push(AsmMov(fromTAC(c.dst), fromTAC(c.src)));
 }
 
-void X86_64Lowering::fromTAC(const TacLabel&) {
-    throw std::runtime_error("TacLabel Not implemented");
+void X86_64Lowering::fromTAC(const TacLabel& l) {
+    push(AsmLabel(l.name));
 }
 
-void X86_64Lowering::fromTAC(const TacJump&) {
-    throw std::runtime_error("TacJump Not implemented");
+void X86_64Lowering::fromTAC(const TacJump& j) {
+    push(AsmJump(j.target));
 }
 
-void X86_64Lowering::fromTAC(const TacJumpIfZero&) {
-    throw std::runtime_error("TacJumpIfZero Not implemented");
+// TODO: optimize !
+void X86_64Lowering::fromTAC(const TacJumpIfZero& j) {
+    push(AsmCmp(fromTAC(j.condition), AsmImm(0)));
+    push(AsmJumpZero(fromTAC(j.condition), j.target));
 }
 
-void X86_64Lowering::fromTAC(const TacJumpIfNotZero&) {
-    throw std::runtime_error("TacJumpIfNotZero Not implemented");
+// TODO: optimize !
+void X86_64Lowering::fromTAC(const TacJumpIfNotZero& j) {
+    push(AsmCmp(fromTAC(j.condition), AsmImm(0)));
+    push(AsmJumpNZero(fromTAC(j.condition), j.target));
 }
 
 void X86_64Lowering::fromTAC(const TacInstruction& inst) {

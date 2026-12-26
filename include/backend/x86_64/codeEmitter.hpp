@@ -63,11 +63,11 @@ public:
     CodeEmitter& operator<<(const AsmUnary& u);
     CodeEmitter& operator<<(const AsmBinary& u);
 
-    // CodeEmitter& operator<<(const AsmCmp& c);
+    CodeEmitter& operator<<(const AsmCmp& c);
     CodeEmitter& operator<<(const AsmLabel& l);
-    // CodeEmitter& operator<<(const AsmSetCond& b);
+    CodeEmitter& operator<<(const AsmSetCond& b);
     CodeEmitter& operator<<(const AsmJump& j);
-    // CodeEmitter& operator<<(const AsmCondJump& j);
+    CodeEmitter& operator<<(const AsmCondJump& j);
     CodeEmitter& operator<<(const AsmJumpZero& j);
     CodeEmitter& operator<<(const AsmJumpNZero& j);
 

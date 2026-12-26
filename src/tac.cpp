@@ -97,6 +97,7 @@ TacValue TacGenerator::gen(const Var& var) {
 }
 
 // TODO: make on func for both 
+// TODO: optimise better conditions
 
 TacValue TacGenerator::genAnd(const Expr& left, const Expr& right) {
     TacVariable result = makeTemp();

@@ -46,7 +46,7 @@ using AsmRegMem = std::variant<AsmPseudo, AsmRegister, AsmMem>;
 // Instructions
 // Instructions
 
-struct AsmMov { AsmRegMem dst; AsmRegAll src; };
+struct AsmMov { AsmRegMem dst; AsmRegAll src; bool zeroExtend = false; };
 
 struct AsmRet { };
 
@@ -63,7 +63,7 @@ struct AsmUnary { AsmUnaryOp op; AsmRegMem src; };
 // Binary instructions
 enum class AsmBinaryOp {
     Add, Sub, Imul,
-    BitwiserAnd, BitwiserOr, BitwiserXor,
+    BitwiseAnd, BitwiseOr, BitwiseXor,
     Shl, Shr,
 };
 
@@ -83,17 +83,35 @@ struct AsmTest {
     AsmRegAll rhs;
 };
 
+
+enum class AsmCmpOp { Equal, NotEqual, Less, LessEqual, Greater, GreaterEqual };
+
+struct AsmSetCond {
+    AsmCmpOp cmp;
+    AsmRegAll dst;
+};
+
 struct AsmLabel { std::string name; };
 struct AsmJump { std::string target; };
-struct AsmJumpZero { std::string target; };
-struct AsmJumpNZero { std::string target; };
+struct AsmJumpZero { 
+    AsmRegAll cond;
+    std::string target; 
+};
+struct AsmJumpNZero { 
+    AsmRegAll cond;
+    std::string target; 
+};
 
+struct AsmCondJump {
+    AsmCmpOp cmp;
+    std::string target;
+};
 
 using AsmInstruction = std::variant<
     AsmRet, AsmCdq, AsmCqo,
     AsmUnary, AsmBinary,
-    // AsmCmp, AsmSetCond,
-    AsmLabel, //AsmBranch, AsmCondBranch, AsmBranchZero, AsmBranchNZero, AsmCall,
+    AsmCmp, AsmSetCond,
+    AsmLabel, AsmJump, AsmJumpZero, AsmJumpNZero, //AsmCondJump, AsmCall,
     AsmMov
 >;
 

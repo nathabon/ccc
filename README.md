@@ -34,9 +34,9 @@ The backend for X86_64 is still in development, with heavy limitations. See the 
 - [x] `return` keyword with and int litteral (ARM64, X86_64)
 - [x] Unary operators (`-`, `~`, ...) (ARM64, X86_64)
 - [x] Binary arithmetic operators (`+`, `-`, ...) (ARM64, X86_64)
-- [x] Binary bitwise operators (`&`, `|`, ...) (ARM64)
-- [x] Comparaisons (`<`, `>=`, ...) (ARM64)
-- [x] Logical operators (ARM64)
+- [x] Binary bitwise operators (`&`, `|`, ...) (ARM64, X86_64)
+- [x] Comparaisons (`<`, `>=`, ...) (ARM64, X86_64)
+- [x] Logical operators (ARM64, X86_64)
 - [x] Local variables (ARM64)
 - [x] `if` statements (ARM64)
 - [x] Loops (ARM64)
@@ -84,6 +84,9 @@ I'm currently working on adding compatibility for X86_64 architectures, and addi
 - Dividing by 0 return 1
 - Tests on MacOs are very slow compared to those on Linux, because of `cc` I think
 - X86_64 is only working for MacOS
+- On x86_64-macos, the file is slow to run
+- On x86_64-macos, this warning appears `ld: warning: no platform load command found in 'file', assuming: macOS`
+- The code is not optimized at all...
 
 ## Usage
 
@@ -283,6 +286,8 @@ cond = EQ | NE | LT | LE | GT | GE | LO | LS | HI | HS
 ```
 
 ### Optimisations
+
+- All temporary variables are stored in the stack
 
 Right now there is none... In the future, constant folding and remove unnecessary Load / Store should be implemented. 
 

@@ -79,6 +79,7 @@ std::ostream& operator<<(std::ostream& out, const AsmMem& m) {
     {
     case RegWidth::l: size = "dword"; break;
     case RegWidth::q: size = "qword"; break;
+    case RegWidth::b: size = "byte";  break;
     
     default:
         break;
@@ -133,7 +134,7 @@ CodeEmitter& CodeEmitter::operator<<(const AsmCqo&) {
 }
 
 CodeEmitter& CodeEmitter::operator<<(const AsmLabel& l) {
-    return *this << l.name;
+    return add("    ", l.name, ":");
 }
 
 
@@ -147,7 +148,7 @@ CodeEmitter& CodeEmitter::operator<<(const AsmImm& imm) {
 }
 
 CodeEmitter& CodeEmitter::operator<<(const AsmMov& mov) {
-    return add(printInst("mov", mov.dst, mov.src));
+    return add(printInst(std::string("mov") + (mov.zeroExtend ? "zx" : ""), mov.dst, mov.src));
 }
 
 std::ostream& operator<<(std::ostream& out, const AsmUnaryOp& op) {
@@ -166,24 +167,37 @@ std::ostream& operator<<(std::ostream& out, const AsmBinaryOp& op) {
     return out << names[(int)op];
 }
 
-CodeEmitter& CodeEmitter::operator<<(const AsmJump&) {
-    throw std::runtime_error("AsmJump Not implemented");
-    // return add(printInst(b.op, b.dst, b.src));
+CodeEmitter& CodeEmitter::operator<<(const AsmCmp& c) {
+    return add(printInst("cmp", c.lhs, c.rhs));
 }
 
-CodeEmitter& CodeEmitter::operator<<(const AsmJumpZero&) {
-    throw std::runtime_error("AsmJumpZero Not implemented");
-    // return add(printInst(b.op, b.dst, b.src));
+CodeEmitter& CodeEmitter::operator<<(const AsmSetCond& s) {
+    std::cout << "set cond" << std::endl;
+    // Equal, NotEqual, Less, LessEqual, Greater, GreaterEqual
+    const std::vector<std::string> names = { "e", "ne", "l", "le", "g", "ge"};
+    return add(printInst("set" + names[(int)s.cmp], s.dst));
 }
 
-CodeEmitter& CodeEmitter::operator<<(const AsmJumpNZero&) {
-    throw std::runtime_error(" AsmJumpNZeroNot implemented");
-    // return add(printInst(b.op, b.dst, b.src));
+CodeEmitter& CodeEmitter::operator<<(const AsmJump& j) {
+    return add(printInst("jmp", j.target));
 }
+
+CodeEmitter& CodeEmitter::operator<<(const AsmJumpZero& j) {
+    return add(printInst("je", j.target));
+}
+
+CodeEmitter& CodeEmitter::operator<<(const AsmJumpNZero& j) {
+    return add(printInst("jne", j.target));
+}
+
+CodeEmitter& CodeEmitter::operator<<(const AsmCondJump& j) {
+    // Equal, NotEqual, Less, LessEqual, Greater, GreaterEqual
+    const std::vector<std::string> names = { "e", "ne", "l", "le", "g", "ge"};
+    return add(printInst("set" + names[(int)j.cmp], j.target));
+}
+
 
 CodeEmitter& CodeEmitter::operator<<(const AsmBinary& b) {
-    std::cerr << b.op << std::endl;
-    // throw std::runtime_error(" AsmBinaryNot implemented");
     return add(printInst(b.op, b.dst, b.src));
 }
 

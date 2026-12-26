@@ -10,7 +10,6 @@ namespace backend::x86_64 {
 
 // Codegen
 AsmProgram buildingAsm(const TacProgram& tacProgram, bool debug) {
-    std::cout << "c" << std::endl;
     AsmProgram asmProgram = FromTAC(tacProgram);
     totalPass(asmProgram);
     if (debug) {
@@ -43,7 +42,6 @@ int assembleAndLink(const OutputPaths& paths, const StageType& endStage = StageT
 }
 
 int build(const TacProgram& tacProgram, const OutputPaths& paths, const Target& target, const StageType& endStage, bool debug) {
-    std::cout << "d" << std::endl;
     AsmProgram asmProgram = buildingAsm(tacProgram, debug);
     if (endStage == StageType::Codegen) return EXIT_SUCCESS;
 
