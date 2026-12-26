@@ -103,7 +103,6 @@ void X86_64Lowering::fromTAC(const TacBinary& b) {
             push(AsmMov(dst, AsmImm(0)));
             push(AsmSetCond(*op, dst));
         }
-        std::cout << "here " << std::endl;
         break;
 
     // AsmUnaryOp

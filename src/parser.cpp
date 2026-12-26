@@ -614,7 +614,7 @@ Factor Parser::parseFactor() {
                         std::make_unique<Expr>(Constant(1))
                     ));
                 } else {
-                    return std::move(primary);
+                    return primary;
                 }
             }
         }

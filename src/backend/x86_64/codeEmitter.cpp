@@ -172,7 +172,6 @@ CodeEmitter& CodeEmitter::operator<<(const AsmCmp& c) {
 }
 
 CodeEmitter& CodeEmitter::operator<<(const AsmSetCond& s) {
-    std::cout << "set cond" << std::endl;
     // Equal, NotEqual, Less, LessEqual, Greater, GreaterEqual
     const std::vector<std::string> names = { "e", "ne", "l", "le", "g", "ge"};
     return add(printInst("set" + names[(int)s.cmp], s.dst));

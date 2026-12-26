@@ -15,18 +15,10 @@
 #include "semantic.hpp"
 
 #include "backend/target.hpp"
-
-// #include "backend/arm64/tacToAsm.hpp"
-// #include "backend/arm64/asmPasses.hpp"
-// #include "backend/arm64/codeEmitter.hpp"
 #include "backend/arm64/codeGen.hpp"
-
-// #include "backend/x86_64/tacToAsm.hpp"
-// #include "backend/x86_64/asmPasses.hpp"
-// #include "backend/x86_64/codeEmitter.hpp"
 #include "backend/x86_64/codeGen.hpp"
 
-#define VERSION "0.0.5"
+#define VERSION "0.0.10"
 
 
 // MARK: parse_args

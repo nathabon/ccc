@@ -30,7 +30,7 @@ std::vector<fs::path> cFilesIn(const fs::path& dir) {
     return files;
 }
 
-// "return_25__25.c" -> 25 (the number after the last "__")
+// "return_2__25.c" -> 25 (the number after the last "__")
 int expectedCode(const std::string& stem) {
     return std::stoi(stem.substr(stem.rfind("__") + 2));
 }

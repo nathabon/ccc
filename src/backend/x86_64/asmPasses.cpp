@@ -172,6 +172,7 @@ void fixUp(const AsmUnary& u, std::vector<AsmInstruction>& out) {
 }
 
 void fixUpMul(const AsmBinary& b, std::vector<AsmInstruction>& out) {
+    std::cout << "fix up mul" << std::endl;
     auto* dst = std::get_if<AsmMem>(&b.dst);
 
     DstPlan dst_ = dstReg(*dst, R10);
@@ -189,13 +190,13 @@ void fixUp(const AsmBinary& b, std::vector<AsmInstruction>& out) {
     auto* dst = std::get_if<AsmMem>(&b.dst);
     auto* src = std::get_if<AsmMem>(&b.src);
 
-    if (dst && src) {
+    if (b.op == AsmBinaryOp::Imul) {
+        fixUpMul(b, out);
+    } else if (dst && src) {
         AsmRegImm reg = srcReg(b.src, R10, out);
         std::visit([&](const auto& srcReg) {
             out.push_back(AsmBinary{b.op, *dst, srcReg});
         }, reg);
-    } else if (b.op == AsmBinaryOp::Imul && dst) {
-        fixUpMul(b, out);
     } else {
         out.push_back(b);
     }

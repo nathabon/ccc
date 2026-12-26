@@ -37,17 +37,20 @@ The backend for X86_64 is still in development, with heavy limitations. See the 
 - [x] Binary bitwise operators (`&`, `|`, ...) (ARM64, X86_64)
 - [x] Comparaisons (`<`, `>=`, ...) (ARM64, X86_64)
 - [x] Logical operators (ARM64, X86_64)
-- [x] Local variables (ARM64)
-- [x] `if` statements (ARM64)
-- [x] Loops (ARM64)
+- [x] Local variables (ARM64, X86_64)
+- [x] `if` statements (ARM64, X86_64)
+- [x] Loops (ARM64, X86_64)
 - [ ] Functions
 - [ ] Better error management and report
 - [ ] Other types than `int`(`float`, `char`)
 - [ ] Pointers and arrays
+- [ ] Preprocessor (comments and inlcludes)
 
 ### What's working ?
 
-Right now, a code like that is working for ARM64
+The ARM64 is working for Apple Silicon MacOS and Linux, and X86_64 is working for MacOS. 
+
+Right now, a code like that is working for ARM64 and X86_64
 ```c
 int main() {
   int a = 5;
@@ -62,13 +65,6 @@ int main() {
   }
   
   return (a > 10) && (b != 0);
-}
-```
-
-and a code like that for X86_64
-```c
-int main() {
-  return 3 + 3 * 4 - 1;
 }
 ```
 
@@ -95,7 +91,7 @@ The usage is similar to GCC and Clang : `./ccc file.c` to compile, `./ccc file.c
 ```
 Usage: ccc [--help] [--output VAR] [--target VAR] [--debug] [--no-print] [--save-temps] [[--lex]|[--parse]|[--validate]|[--tac]|[--code-gen]|[-S]|[-c]] files
 
-Cool C Compiler v0.0.5. Small C compiler written in C++
+Cool C Compiler v0.0.10. Small C compiler written in C++
 
 Positional arguments:
   files         
@@ -121,7 +117,7 @@ Copyright © 2026-2027 Bontoux Nathanaël
 
 ### Requirements
 
-MacOS on Apple Silicon (M1 or newer) or Linux on ARM64. 
+MacOS on Apple Silicon (M1 or newer) or Linux for ARM64, and MacOS for X86_64. 
 
 #### MacOs
 
