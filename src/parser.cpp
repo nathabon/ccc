@@ -3,6 +3,7 @@
 #include <vector>
 #include <string>
 #include <variant>
+#include <memory>
 
 #include "parser.hpp"
 #include "lexer.hpp"
@@ -64,6 +65,15 @@ void print(const Condition& cond) {
     print(*cond.condition); std::cout << " ? "; print(*cond.then); std::cout << " : "; print(*cond.else_);
 }
 
+void print(const FunctionCall& f) {
+    std::cout << f.name << "(";
+    for (const Expr& arg : f.args) {
+        print(arg);
+        std::cout << " ";
+    }
+    std::cout << ")";
+}
+
 void print(const Expr& e) {
     std::visit(overloaded{
         [](const auto& e) { print(e); },
@@ -117,6 +127,20 @@ void print(const Stmt& s) {
     }, s.node); 
 }
 
+void print(const FuncDecl& f) {
+    std::cout << "int " << f.name << "(";
+    for (const Identifier_& arg : f.args) std::cout << arg << " ";
+    std::cout << ")";
+    if (f.body.has_value()) print(*f.body.value());
+    else std::cout << ";";
+}
+
+void print(const Declaration& d) {
+    std::visit(overloaded{
+        [](const auto& decl) { print(decl); },
+    }, d); 
+}
+
 void print(const BlockItem& b) {
     std::visit(overloaded{
         [](const auto& e) { print(e); std::cout << ";\n"; },
@@ -130,9 +154,8 @@ void print(const Block& b) {
 }
 
 void print(const Program& p) {
-    std::cout << "int " << p.function.name << "(void)";
-    print(p.function.body);
-    
+    for (const FuncDecl& f : p.functions)
+        print(f);
 }
 
 // <unop> ::= "-" | "~" | "!"
@@ -262,30 +285,50 @@ bool Parser::accept(TokenType type) {
     return true;
 }
 
-// <program> ::= <function>
+// <program> ::= { <function-declaration> }
 Program Parser::parseProgram() {
-    Function fn = parseFunction();
+    std::vector<FuncDecl> functions;
+    while (pos < tokens_.size()) {
+        functions.push_back(parseFunctionDeclaration());
+    }
     if (pos != tokens_.size())
         throw std::runtime_error("unexpected tokens after function");
-    return Program{ std::move(fn) };
+    return Program{ std::move(functions) };
 }
 
-// <function> ::= "int" <identifier> "(" [ "void" ] ")" "{" {<block-item>} "}"
-Function Parser::parseFunction() {
+// <function> ::= "int" <identifier> "(" "" | "void" | "int" <identifier> { "," "int" <identifier> } ")" ( <block> | ";")
+FuncDecl Parser::parseFunctionDeclaration() {
     expect(TokenType::KeyInt);
     Identifier_ name = parseIdentifier();
     expect(TokenType::SymParenthesisOpen);
-    accept(TokenType::KeyVoid);
-    expectSeq(TokenType::SymParenthesisClose, TokenType::SymBraceOpen);
 
-    std::vector<BlockItem> body = {};
-    Token token = peek();
-    while (token.type != TokenType::SymBraceClose) {
-        body.push_back(parseBlockItem());
-        token = peek();
+    std::vector<Identifier_> args;
+    while (peek().type != TokenType::KeyVoid && peek().type != TokenType::SymParenthesisClose) {
+        if (!args.empty()) expect(TokenType::SymComma);
+        expect(TokenType::KeyInt);
+        Identifier_ arg = parseIdentifier();
+        args.push_back(arg);
     }
-    expect(TokenType::SymBraceClose);
-    return Function{ std::move(name), Block(std::move(body)) };
+    accept(TokenType::KeyVoid);
+    expect(TokenType::SymParenthesisClose);
+
+    // No block, just declaration
+    if (peek().type == TokenType::SymSemi) {
+        expect(TokenType::SymSemi);
+        return FuncDecl{ std::move(name), args, std::nullopt };
+    }
+
+    // block with definition
+    // std::vector<BlockItem> body = {};
+    // Token token = peek();
+    // while (token.type != TokenType::SymBraceClose) {
+    //     body.push_back(parseBlockItem());
+    //     token = peek();
+    // }
+    // expect(TokenType::SymBraceClose);
+
+    Block block = parseBlock();
+    return FuncDecl{ std::move(name), args, std::make_unique<Block>(std::move(block)) };
 }
 
 // <block> ::= "{" {<block-item>} "}"
@@ -324,7 +367,7 @@ BlockItem Parser::parseBlockItem() {
     });
 }
 
-// <declaration> ::= "int" <identifier> ["=" <exp>] ";"
+// <variable-declaration> ::= "int" <identifier> [ "=" <exp> ] ";"
 VarDecl Parser::parseVarDecl() {
     expect(TokenType::KeyInt);
     Identifier_ name = parseIdentifier();
@@ -338,7 +381,7 @@ VarDecl Parser::parseVarDecl() {
     return VarDecl(name, std::move(exp));
 }
 
-// <for-init> ::= <declaration> | [ <exp> ] ";"
+// <for-init> ::= <variable-declaration> | [ <exp> ] ";"
 ForInit Parser::parseForInit() {
     if (peek().type == TokenType::KeyInt) {
         return parseVarDecl();
@@ -569,7 +612,7 @@ Expr Parser::parseExpr(int minimumPrecedence) {
     return left;
 }
 
-// <factor>  ::= <unop> <factor> | ( "++" | "--" ) <factor> | <primary> { "++" | "--" }
+// <factor> ::= <unop> <factor> | ( "++" | "--" ) <factor> | <primary> { "++" | "--" } | <identifier> "(" [ <exp> { "," <exp> } ] ")"
 Factor Parser::parseFactor() {
     return oneOf<Factor>("a factor", {
 
@@ -594,10 +637,30 @@ Factor Parser::parseFactor() {
             },
         },
 
+        // <identifier> "(" [ <exp> { "," <exp> } ] ")"
         // <primary> { "++" | "--" }
         {
             [](const Token&) { return true; },
             [this] {
+                // try first function call
+                // <identifier> "(" [ <exp> { "," <exp> } ] ")"
+                if (peek().type == TokenType::Identifier && pos + 1 < tokens_.size() && tokens_[pos + 1].type == TokenType::SymParenthesisOpen) {
+                    Identifier_ name = parseIdentifier();
+                    expect(TokenType::SymParenthesisOpen);
+
+                    std::vector<Expr> args;
+                    if (peek().type != TokenType::SymParenthesisClose) {
+                        do {
+                            args.push_back(parseExpr());
+                        } while (accept(TokenType::SymComma));
+                    }
+                    expect(TokenType::SymParenthesisClose);
+
+                    return Expr(FunctionCall(name, std::move(args)));
+                }
+
+                // if not, try second
+                // <primary> { "++" | "--" }
                 Factor primary = parsePrimary();
 
                 const Token& t = peek();

@@ -26,19 +26,24 @@ void assembleFile(const AsmProgram& program, const OutputPaths& paths, const Tar
     emitter << program;
 }
 
-int assembleAndLink(const OutputPaths& paths, const StageType& endStage = StageType::Link) {
+int assembleAndLink(const OutputPaths& paths, const StageType& endStage) {
     // "nasm -f macho64 output.asm -o output.o
-    std::string oExe = "nasm -f macho64 \"" + paths.asmFile.string() + "\" -o \"" + paths.objectFile.string() + "\"";
-    if (endStage == StageType::Object) return EXIT_SUCCESS;
-    // clang -arch x86_64 output.o -o output"
-    std::string linkExe = "clang -arch x86_64 \"" + paths.objectFile.string() + "\" -o \"" + paths.finalFile.string() + "\"";
+    std::string oExe =
+        "nasm -f macho64 \"" + paths.asmFile.string() +
+        "\" -o \"" + paths.objectFile.string() + "\"";
 
-    if (system(oExe.c_str()) != 0 || system(linkExe.c_str()) != 0) {
-        std::cerr << "failed" << std::endl;
+    if (system(oExe.c_str()) != 0)
         return EXIT_FAILURE;
-    }
 
-    return EXIT_SUCCESS;
+    if (endStage == StageType::Object)
+        return EXIT_SUCCESS;
+
+    // clang -arch x86_64 output.o -o output"
+    std::string linkExe =
+        "clang -arch x86_64 \"" + paths.objectFile.string() +
+        "\" -o \"" + paths.finalFile.string() + "\"";
+
+    return system(linkExe.c_str()) == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
 }
 
 int build(const TacProgram& tacProgram, const OutputPaths& paths, const Target& target, const StageType& endStage, bool debug) {

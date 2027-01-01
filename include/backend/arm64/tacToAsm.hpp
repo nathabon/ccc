@@ -10,6 +10,8 @@ namespace backend::arm64 {
 
 class ARM64Lowering {
 private:
+    int outgoingSize_ = 0;
+
     std::vector<AsmInstruction> instructions_;
 
     AsmInstruction push(const AsmInstruction& inst);
@@ -26,20 +28,17 @@ private:
     void       fromTAC(const TacJump& j);
     void       fromTAC(const TacJumpIfZero& j);
     void       fromTAC(const TacJumpIfNotZero& j);
+    void       fromTAC(const TacFunctionCall& f);
     void       fromTAC(const TacInstruction& inst);
-    void       fromTAC(const std::vector<TacInstruction>& insts);
 
 public:
 
     ARM64Lowering() : instructions_({}) { };
 
-    AsmFunctionDefinition fromTAC(const TacFunction& func);
+    AsmFunctionDefinition fromTAC(const TacFunctionDefinition& func);
     AsmProgram fromTAC(const TacProgram& c);
 
 };
-
-
-// AsmFunctionDefinition FromTAC(const TacFunction& func);
 
 AsmProgram FromTAC(const TacProgram& c);
 

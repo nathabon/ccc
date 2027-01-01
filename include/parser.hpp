@@ -33,7 +33,6 @@ struct Unary {
     std::unique_ptr<Expr> value;
 };
 
-// TODO: add i and, or...
 enum class BinaryOp {
     BitwiseAnd, BitwiseOr, BitwiseXor,
     IBitwiseAnd, IBitwiseOr, IBitwiseXor,
@@ -44,7 +43,6 @@ enum class BinaryOp {
     Assign
 };
 
-// TODO: add Remainder
 struct Binary {
     BinaryOp op;
     std::unique_ptr<Expr> left;
@@ -68,14 +66,27 @@ struct VarDecl {
     std::optional<std::unique_ptr<Expr>> init;
 };
 
+struct FuncDecl {
+    Identifier_ name;
+    std::vector<Identifier_> args;
+    std::optional<std::unique_ptr<Block>> body;
+};
+
+using Declaration = std::variant<VarDecl, FuncDecl>;
+
 struct Condition {
     std::unique_ptr<Expr> condition;
     std::unique_ptr<Expr> then;
     std::unique_ptr<Expr> else_;
 };
 
+struct FunctionCall {
+    Identifier_ name;
+    std::vector<Expr> args;
+};
+
 struct Expr {
-    std::variant<Constant, Unary, Var, Binary, VarAssign, Condition> node;
+    std::variant<Constant, Unary, Var, Binary, VarAssign, Condition, FunctionCall>node;
 };
 
 using Factor = Expr;
@@ -114,7 +125,7 @@ struct For {
     Identifier_ label = "";
 };
 
-using BlockItem = std::variant<Stmt, VarDecl>;
+using BlockItem = std::variant<Stmt, Declaration>;
 
 struct Block {
     std::vector<BlockItem> items;
@@ -130,13 +141,8 @@ struct Stmt {
     std::variant<Return, Expr, Null, If, Block, While, DoWhile, For, Break, Continue> node;
 };
 
-struct Function {
-    Identifier_ name;
-    Block body;
-};
-
 struct Program {
-    Function function;
+    std::vector<FuncDecl> functions;
 };
 
 template <class... Ts> struct overloaded : Ts... { using Ts::operator()...; };
@@ -181,7 +187,7 @@ class Parser {
 public:
     explicit Parser(std::vector<Token> tokens) : tokens_(std::move(tokens)) {}
 
-    // <program> ::= <function>
+    // <program> ::= { <function-declaration> }
     Program parseProgram();
 
 private:
@@ -200,8 +206,8 @@ private:
     template <typename... Ts>
     void expectSeq(Ts... types) { (expect(types), ...); }
 
-    // <function> ::= "int" <identifier> "(" [ "void" ] ")" <block>
-    Function parseFunction();
+    // <function> ::= "int" <identifier> "(" "" | "void" | "int" <identifier> { "," "int" <identifier> } ")" ( <block> | ";")
+    FuncDecl parseFunctionDeclaration();
 
     // <block> ::= "{" {<block-item>} "}"
     Block parseBlock();
@@ -209,10 +215,10 @@ private:
     // <block-item> ::= <statement> | <declaration>
     BlockItem parseBlockItem();
 
-    // <declaration> ::= "int" <identifier> ["=" <exp>] ";"
+    // <variable-declaration> ::= "int" <identifier> [ "=" <exp> ] ";"
     VarDecl parseVarDecl();
 
-    // <for-init> ::= <declaration> | [ <exp> ] ";"
+    // <for-init> ::= <variable-declaration> | [ <exp> ] ";"
     ForInit parseForInit();
 
     // <statement> ::= 
@@ -231,7 +237,7 @@ private:
     // <exp> ::= <factor> | <exp> <binop> <exp> | <exp> "?" <exp> ":" <exp>
     Expr parseExpr(int minimumPrecedence = 0);
 
-    // <factor>  ::= <unop> <factor> | ( "++" | "--" ) <factor> | <primary> { "++" | "--" }
+    // <factor> ::= <unop> <factor> | ( "++" | "--" ) <factor> | <primary> { "++" | "--" } | <identifier> "(" [ <exp> { "," <exp> } ] ")"
     Factor parseFactor();
 
     // <primary> ::= <int> | <identifier> | "(" <exp> ")"

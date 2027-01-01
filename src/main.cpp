@@ -64,7 +64,7 @@ void parse_args(argparse::ArgumentParser& program) {
         .help("Directs it to run the lexer, parser, semantic analysis, TAC generation, assembly generation, and ASM file, but stop before object file")
         .flag();
     group.add_argument("-c")
-        .help("Directs it to run the lexer , parser, semantic analysis, TAC generation, assembly generation, ASM file, and Object file, but stop before linker")
+        .help("Directs it to run the lexer, parser, semantic analysis, TAC generation, assembly generation, ASM file, and Object file, but stop before linker")
         .flag();
 
     program.add_description(std::string("Cool C Compiler v") + VERSION + ". Small C compiler written in C++");
@@ -74,8 +74,6 @@ void parse_args(argparse::ArgumentParser& program) {
 
 
 // MARK: Files
-
-
 
 OutputPaths makeOutputPaths(const argparse::ArgumentParser& args, StageType endStage) {
     fs::path cFile = fs::path(args.get<std::string>("files"));
@@ -136,6 +134,8 @@ int assembleAndLink(OutputPaths paths, StageType endStage = StageType::Link) {
 
 
 // MARK: main
+// TODO: add multifile 
+
 int main(int argc, char* argv[]) {
     // Arg parser
     argparse::ArgumentParser arg_parser("ccc", VERSION, argparse::default_arguments::help);

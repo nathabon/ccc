@@ -7,6 +7,11 @@
 
 #include "parser.hpp"
 
+struct IdentifierEntry {
+    Identifier_ name;
+    bool isFromCurrentScope;
+    bool hasExternalLinkage;
+};
 
 class VariableResolution {
 private: 
@@ -14,38 +19,84 @@ private:
 
     Identifier_ makeTemp(std::string name = "var");
 
-    void variableResolution(Constant& c,      std::map<Identifier_, std::pair<Identifier_, bool>>& dict);
-    void variableResolution(Unary& u,         std::map<Identifier_, std::pair<Identifier_, bool>>& dict);
-    void variableResolution(Binary& b,        std::map<Identifier_, std::pair<Identifier_, bool>>& dict);
-    void variableResolution(Var& var,         std::map<Identifier_, std::pair<Identifier_, bool>>& dict);
-    void variableResolution(VarAssign& var,   std::map<Identifier_, std::pair<Identifier_, bool>>& dict);
-    void variableResolution(Condition& cond,  std::map<Identifier_, std::pair<Identifier_, bool>>& dict);
-    void variableResolution(Expr& exp,        std::map<Identifier_, std::pair<Identifier_, bool>>& dict);
-    void variableResolution(Return& r,        std::map<Identifier_, std::pair<Identifier_, bool>>& dict);
-    void variableResolution(Null& r,          std::map<Identifier_, std::pair<Identifier_, bool>>& dict);
-    void variableResolution(Continue& r,      std::map<Identifier_, std::pair<Identifier_, bool>>& dict);
-    void variableResolution(Break& r,         std::map<Identifier_, std::pair<Identifier_, bool>>& dict);
-    void variableResolution(VarDecl& var,     std::map<Identifier_, std::pair<Identifier_, bool>>& dict);
-    void variableResolution(If& i,            std::map<Identifier_, std::pair<Identifier_, bool>>& dict);
-    void variableResolution(While& w,         std::map<Identifier_, std::pair<Identifier_, bool>>& dict);
-    void variableResolution(DoWhile& w,       std::map<Identifier_, std::pair<Identifier_, bool>>& dict);
-    void variableResolution(For& i,           std::map<Identifier_, std::pair<Identifier_, bool>>& dict);
-    void variableResolution(Stmt& s,          std::map<Identifier_, std::pair<Identifier_, bool>>& dict);
-    void variableResolution(BlockItem& block, std::map<Identifier_, std::pair<Identifier_, bool>>& dict);
-    void variableResolution(Block& block,     std::map<Identifier_, std::pair<Identifier_, bool>>& dict);
-    void variableResolution(Function& func,   std::map<Identifier_, std::pair<Identifier_, bool>>& dict);
+    void identifierResolution(Identifier_& c,     std::map<Identifier_, IdentifierEntry>& dict);
+    void identifierResolution(Constant& c,        std::map<Identifier_, IdentifierEntry>& dict);
+    void identifierResolution(Unary& u,           std::map<Identifier_, IdentifierEntry>& dict);
+    void identifierResolution(Binary& b,          std::map<Identifier_, IdentifierEntry>& dict);
+    void identifierResolution(Var& var,           std::map<Identifier_, IdentifierEntry>& dict);
+    void identifierResolution(VarAssign& var,     std::map<Identifier_, IdentifierEntry>& dict);
+    void identifierResolution(Condition& cond,    std::map<Identifier_, IdentifierEntry>& dict);
+    void identifierResolution(FunctionCall& func, std::map<Identifier_, IdentifierEntry>& dict);
+    void identifierResolution(Expr& exp,          std::map<Identifier_, IdentifierEntry>& dict);
+    void identifierResolution(Return& r,          std::map<Identifier_, IdentifierEntry>& dict);
+    void identifierResolution(Null& r,            std::map<Identifier_, IdentifierEntry>& dict);
+    void identifierResolution(Continue& r,        std::map<Identifier_, IdentifierEntry>& dict);
+    void identifierResolution(Break& r,           std::map<Identifier_, IdentifierEntry>& dict);
+    void identifierResolution(VarDecl& var,       std::map<Identifier_, IdentifierEntry>& dict);
+    void identifierResolution(If& i,              std::map<Identifier_, IdentifierEntry>& dict);
+    void identifierResolution(While& w,           std::map<Identifier_, IdentifierEntry>& dict);
+    void identifierResolution(DoWhile& w,         std::map<Identifier_, IdentifierEntry>& dict);
+    void identifierResolution(For& i,             std::map<Identifier_, IdentifierEntry>& dict);
+    void identifierResolution(Stmt& s,            std::map<Identifier_, IdentifierEntry>& dict);
+    void identifierResolution(BlockItem& block,   std::map<Identifier_, IdentifierEntry>& dict);
+    void identifierResolution(Block& block,       std::map<Identifier_, IdentifierEntry>& dict);
+    void identifierResolution(FuncDecl& func,     std::map<Identifier_, IdentifierEntry>& dict, bool isTopLevel = false);
+    void identifierResolution(Declaration& decl,  std::map<Identifier_, IdentifierEntry>& dict);
 
 public:
     VariableResolution() { }
 
-    void variableResolution(Program& p);
+    void identifierResolution(Program& p);
+};
+
+using Int = int32_t;
+
+struct FuncType {
+    int paramCount;
+    bool defined;
+};
+
+using Type = std::variant<Int, FuncType>;
+
+
+class TypeChecking {
+private: 
+
+    template <typename T>
+    void typeChecking(std::unique_ptr<T>& t, std::map<Identifier_, Type>& dict);    
+    void typeChecking(Constant& c,         std::map<Identifier_, Type>& dict);
+    void typeChecking(Unary& u,            std::map<Identifier_, Type>& dict);
+    void typeChecking(Binary& b,           std::map<Identifier_, Type>& dict);
+    void typeChecking(Var& var,            std::map<Identifier_, Type>& dict);
+    void typeChecking(VarAssign& var,      std::map<Identifier_, Type>& dict);
+    void typeChecking(Condition& cond,     std::map<Identifier_, Type>& dict);
+    void typeChecking(FunctionCall& cond,  std::map<Identifier_, Type>& dict);
+    void typeChecking(Expr& exp,           std::map<Identifier_, Type>& dict);
+    void typeChecking(Return& r,           std::map<Identifier_, Type>& dict);
+    void typeChecking(Null& r,             std::map<Identifier_, Type>& dict);
+    void typeChecking(Continue& r,         std::map<Identifier_, Type>& dict);
+    void typeChecking(Break& r,            std::map<Identifier_, Type>& dict);
+    void typeChecking(VarDecl& var,        std::map<Identifier_, Type>& dict);
+    void typeChecking(If& i,               std::map<Identifier_, Type>& dict);
+    void typeChecking(While& w,            std::map<Identifier_, Type>& dict);
+    void typeChecking(DoWhile& w,          std::map<Identifier_, Type>& dict);
+    void typeChecking(For& f,              std::map<Identifier_, Type>& dict);
+    void typeChecking(ForInit& f,          std::map<Identifier_, Type>& dict);
+    void typeChecking(Stmt& s,             std::map<Identifier_, Type>& dict);
+    void typeChecking(Declaration& s,      std::map<Identifier_, Type>& dict);
+    void typeChecking(BlockItem& block,    std::map<Identifier_, Type>& dict);
+    void typeChecking(Block& block,        std::map<Identifier_, Type>& dict);
+    void typeChecking(FuncDecl& func,      std::map<Identifier_, Type>& dict);
+
+public:
+    TypeChecking() { }
+
+    void typeChecking(Program& p);
 };
 
 class LoopLabeling {
 private: 
     int temp = 0;
-
-    Identifier_ makeTemp(std::string name = "var");
 
     void loopLabeling(Constant& c,      std::string label = "");
     void loopLabeling(Unary& u,         std::string label = "");
@@ -66,7 +117,7 @@ private:
     void loopLabeling(Stmt& s,          std::string label = "");
     void loopLabeling(BlockItem& block, std::string label = "");
     void loopLabeling(Block& block,     std::string label = "");
-    void loopLabeling(Function& func,   std::string label = "");
+    void loopLabeling(FuncDecl& func,   std::string label = "");
 
 public:
     LoopLabeling() { }

@@ -40,7 +40,7 @@ The backend for X86_64 is still in development, with heavy limitations. See the 
 - [x] Local variables (ARM64, X86_64)
 - [x] `if` statements (ARM64, X86_64)
 - [x] Loops (ARM64, X86_64)
-- [ ] Functions
+- [x] Functions (ARM64)
 - [ ] Better error management and report
 - [ ] Other types than `int`(`float`, `char`)
 - [ ] Pointers and arrays
@@ -52,6 +52,10 @@ The ARM64 is working for Apple Silicon MacOS and Linux, and X86_64 is working fo
 
 Right now, a code like that is working for ARM64 and X86_64
 ```c
+int add(int a, int b) {
+  return a + b;
+}
+
 int main() {
   int a = 5;
   int b = 3;
@@ -64,7 +68,7 @@ int main() {
     }
   }
   
-  return (a > 10) && (b != 0);
+  return add(a, b) + (a > 10) && (b != 0);
 }
 ```
 
@@ -72,7 +76,7 @@ To see all what's working, see [valid tests](/test/valid).
 
 ### Status
 
-I'm currently working on adding compatibility for X86_64 architectures, and adding functions.
+I'm currently working on adding functions for X86_64, adding a pre-processor and having a better error management, and multifile system.
 
 ### Known issues
 
@@ -83,6 +87,7 @@ I'm currently working on adding compatibility for X86_64 architectures, and addi
 - On x86_64-macos, the file is slow to run
 - On x86_64-macos, this warning appears `ld: warning: no platform load command found in 'file', assuming: macOS`
 - The code is not optimized at all...
+- FUnctions are not yet implemented for X86_64
 
 ## Usage
 
@@ -109,7 +114,7 @@ Optional arguments:
   --tac         Directs it to run the lexer, parser, semantic analysis and TAC generation but stop before assembly generation 
   --code-gen    Directs it to run the lexer, parser, semantic analysis, TAC generation, and assembly generation, but stop before code emission 
   -S            Directs it to run the lexer, parser, semantic analysis, TAC generation, assembly generation, and ASM file, but stop before object file 
-  -c            Directs it to run the lexer , parser, semantic analysis, TAC generation, assembly generation, ASM file, and Object file, but stop before linker 
+  -c            Directs it to run the lexer, parser, semantic analysis, TAC generation, assembly generation, ASM file, and Object file, but stop before linker 
 
 MIT License
 Copyright © 2026-2027 Bontoux Nathanaël

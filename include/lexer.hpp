@@ -37,6 +37,7 @@ enum TokenType {
 
     SymSemi,
     SymEqual,
+    SymComma,
     SymParenthesisOpen,
     SymParenthesisClose,
     SymBraceOpen,
@@ -114,6 +115,7 @@ inline std::vector<TokenReg> TOKENS = {
     
     {TokenType::SymSemi,             ";"},
     {TokenType::SymEqual,            "="},
+    {TokenType::SymComma,             ","},
     {TokenType::SymParenthesisOpen,  "\\("},
     {TokenType::SymParenthesisClose, "\\)"},
     {TokenType::SymBraceOpen,        "\\{"},

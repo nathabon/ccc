@@ -24,7 +24,23 @@ std::ostream& operator<<(std::ostream& out, const AsmRegister& r) {
 
 // todo: deal with offset mode
 std::ostream& operator<<(std::ostream& out, const AsmMem& mem) {
-    return out << '[' << mem.base << ", #" << mem.offset << ']';
+    out << '[' << mem.base;
+    switch (mem.mode)
+    {
+    case AddrMode::Offset:
+        out << ", #" << mem.offset << ']';
+        break;
+
+    case AddrMode::PostIndex:
+        out << ", #" << mem.offset << ']' << "!";
+        break;
+
+    case AddrMode::PreIndex:
+        out << "], " << mem.offset;
+        break;
+    }
+    
+    return out;
 }
 
 std::ostream& operator<<(std::ostream& out, const AsmImm& imm) {
@@ -32,10 +48,12 @@ std::ostream& operator<<(std::ostream& out, const AsmImm& imm) {
 }
 
 std::ostream& operator<<(std::ostream& out, const AsmPseudo& p) {
-    // throw std::runtime_error("pseudo-register '" + p.name + "' reached the emitter");
-    return out << p.name;
+    throw std::runtime_error("pseudo-register '" + p.name + "' reached the emitter");
 }
 
+std::ostream& operator<<(std::ostream& out, const AsmMemOffset& mem) {
+    return out << "[x29, #" << mem.offset << ']';
+}
 
 std::string printInst(std::string inst, const _AsmReg& a, std::string deb) {
     std::ostringstream out;
@@ -105,6 +123,14 @@ CodeEmitter& CodeEmitter::operator<<(const AsmLoad& load) {
 
 CodeEmitter& CodeEmitter::operator<<(const AsmStore& store) {
     return add(printInst("str", store.src, store.dst));
+}
+
+CodeEmitter& CodeEmitter::operator<<(const AsmLoadPair& load) {
+    return add(printInst("ldp", load.dst1, load.dst2, load.src));
+}
+
+CodeEmitter& CodeEmitter::operator<<(const AsmStorePair& store) {
+    return add(printInst("stp", store.src1, store.src2, store.dst));
 }
 
 CodeEmitter& CodeEmitter::operator<<(const AsmRet&) {
@@ -191,6 +217,10 @@ CodeEmitter& CodeEmitter::operator<<(const AsmBranchNZero& b) {
     return add("    ", "cbnz ", b.cond, ", ", labelPrefix_, b.target);
 }
 
+CodeEmitter& CodeEmitter::operator<<(const AsmCall& c) {
+    return add("    ", "bl ", symbolPrefix_, c.target);
+}
+
 
 // CodeEmitter* 
 
@@ -211,6 +241,8 @@ CodeEmitter& CodeEmitter::operator<<(const AsmFunctionDefinition& func) {
     }
 
     if (!isMacOS) *this << ".size main, .-main\n";
+
+    *this << "\n\n";
     return *this;
 }
 

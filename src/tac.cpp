@@ -38,7 +38,7 @@
 //     return std::visit([&out](const auto& e) -> std::ostream& { return out << e; }, i);
 // }
 
-// std::ostream& operator<<(std::ostream& out, const TacFunction f) {
+// std::ostream& operator<<(std::ostream& out, const TacFunctionDefinition f) {
 //     out << "TFunc(" << f.name << " -> [";
 //     for (std::size_t i = 0; i < f.instructions.size(); ++i) {
 //         if (i != 0) out << ", ";
@@ -48,7 +48,7 @@
 // }
 
 // std::ostream& operator<<(std::ostream& out, const TacProgram p) {
-//     for (const TacFunction& f : p.functions) out << f << "\n";
+//     for (const TacFunctionDefinition& f : p.functions) out << f << "\n";
 
 //     return out;
 // }
@@ -217,6 +217,16 @@ TacValue TacGenerator::gen(const Condition& cond) {
     return res;
 }
 
+TacValue TacGenerator::gen(const FunctionCall& func) {
+    std::vector<TacValue> args;
+    for (const Expr& arg : func.args)
+        args.push_back(gen(arg));
+    
+    TacVariable res = makeTemp();
+    push(TacFunctionCall(func.name, args, res));
+    return res;
+}
+
 TacValue TacGenerator::gen(const Expr& expr) {
     return std::visit([this](const auto& e) -> TacValue{return gen(e);}, expr.node);
 }
@@ -330,6 +340,10 @@ void TacGenerator::gen(const VarDecl& var) {
     push(TacCopy(TacVariable(var.name), value));
 }
 
+void TacGenerator::gen(const Declaration& decl) {
+    std::visit([this](const auto& d) { gen(d); }, decl);
+}
+
 void TacGenerator::gen(const BlockItem& block) {
     std::visit([this](const auto& s) { gen(s); }, block);
 }
@@ -338,20 +352,26 @@ void TacGenerator::gen(const Block& block) {
     for (const BlockItem& item : block.items) gen(item);
 }
 
-TacFunction TacGenerator::gen(const Function& func) {
+TacFunctionDefinition TacGenerator::gen(const FuncDecl& func) {
+    if (!func.body.has_value()) throw std::runtime_error("Empty function") ;
     tempCounter = 0;
     instructions.clear();
 
-    gen(func.body);
+    gen(*func.body.value());
 
-    // if main, return 0 at the end if not specified
-    // if (func.name == "main") push(TacReturn(TacConstant(0)));
+    // return 0 at the end if not specified
+    push(TacReturn(TacConstant(0)));
     
-    TacFunction f{ func.name, std::move(instructions) };
+    TacFunctionDefinition f{ func.name, func.args, std::move(instructions) };
     instructions.clear();
     return f;
 }
 
 TacProgram TacGenerator::generate(const Program& prog) {
-    return TacProgram{ { gen(prog.function) } };
+    std::vector<TacFunctionDefinition> functions;
+    for (const FuncDecl& func : prog.functions) {
+        if (func.body.has_value()) functions.push_back(gen(func));
+    }
+
+    return TacProgram{ functions };
 }

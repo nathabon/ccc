@@ -56,21 +56,29 @@ struct TacJumpIfNotZero {
     std::string target;
 };
 
+struct TacFunctionCall {
+    std::string name;
+    std::vector<TacValue> args;
+    TacValue dst;
+};
+
 using TacInstruction = std::variant<
     TacReturn, 
     TacCopy, 
     TacBinary, TacUnary, 
-    TacLabel, TacJump, TacJumpIfZero, TacJumpIfNotZero
+    TacLabel, TacJump, TacJumpIfZero, TacJumpIfNotZero,
+    TacFunctionCall
 >;
 
 
-struct TacFunction {
+struct TacFunctionDefinition {
     std::string name;
+    std::vector<std::string> params;
     std::vector<TacInstruction> instructions;
 };
 
 struct TacProgram {
-    std::vector<TacFunction> functions;
+    std::vector<TacFunctionDefinition> functions;
 };
 
 
@@ -83,7 +91,7 @@ std::ostream& operator<<(std::ostream& out, const TacUnary u);
 std::ostream& operator<<(std::ostream& out, const TacCopy c);
 // std::ostream& operator<<(std::ostream& out, const TacLabel l);
 std::ostream& operator<<(std::ostream& out, const TacInstruction i);
-std::ostream& operator<<(std::ostream& out, const TacFunction f);
+std::ostream& operator<<(std::ostream& out, const TacFunctionDefinition f);
 std::ostream& operator<<(std::ostream& out, const TacProgram p);
 
 
@@ -108,6 +116,7 @@ private:
     TacValue    genOr(const Expr& left, const Expr& right);
     TacValue    gen(const Binary& binary);
     TacValue    gen(const Condition& cond);
+    TacValue    gen(const FunctionCall& func);
     TacValue    gen(const Expr& expr);
     void        gen(const Null&);
     void        gen(const Continue& c);
@@ -120,9 +129,10 @@ private:
     void        gen(const DoWhile& w);
     void        gen(const Stmt& stmt);
     void        gen(const VarDecl& var);
+    void        gen(const Declaration& decl);
     void        gen(const BlockItem& block);
     void        gen(const Block& block);
-    TacFunction gen(const Function& func);
+    TacFunctionDefinition gen(const FuncDecl& func);
 
 public:
     TacGenerator() { };

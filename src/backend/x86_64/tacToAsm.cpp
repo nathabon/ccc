@@ -157,7 +157,7 @@ void X86_64Lowering::fromTAC(const std::vector<TacInstruction>& insts) {
     for (const TacInstruction& inst : insts) fromTAC(inst);
 }
 
-AsmFunctionDefinition X86_64Lowering::fromTAC(const TacFunction& func) {
+AsmFunctionDefinition X86_64Lowering::fromTAC(const TacFunctionDefinition& func) {
     instructions_.clear();
     fromTAC(func.instructions);
         
@@ -167,7 +167,7 @@ AsmFunctionDefinition X86_64Lowering::fromTAC(const TacFunction& func) {
 AsmProgram X86_64Lowering::fromTAC(const TacProgram& c) {
     std::vector<AsmFunctionDefinition> functions;
     functions.reserve(c.functions.size());
-    for (const TacFunction& function : c.functions)
+    for (const TacFunctionDefinition& function : c.functions)
         functions.push_back(fromTAC(function));
     return AsmProgram(functions);
 }

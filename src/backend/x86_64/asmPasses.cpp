@@ -93,7 +93,7 @@ void pseudoReplacementPass(AsmFunctionDefinition& func) {
         });
     }
 
-    func.stackSize = (stack / 16 + (int)(stack % 16 != 0)) * 16;
+    func.stackSize += (stack / 16 + (int)(stack % 16 != 0)) * 16;
 }
 
 void pseudoReplacementPass(AsmProgram& prog) {

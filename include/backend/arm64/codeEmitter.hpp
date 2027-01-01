@@ -62,11 +62,14 @@ public:
     CodeEmitter& operator<<(const AsmCondBranch& b);
     CodeEmitter& operator<<(const AsmBranchZero& b);
     CodeEmitter& operator<<(const AsmBranchNZero& b);
+    CodeEmitter& operator<<(const AsmCall& c);
 
     CodeEmitter& operator<<(const AsmMov& mov);
     CodeEmitter& operator<<(const AsmLoad& load);
     CodeEmitter& operator<<(const AsmStore& store);
-    
+
+    CodeEmitter& operator<<(const AsmLoadPair& load);
+    CodeEmitter& operator<<(const AsmStorePair& store);
     
     CodeEmitter& operator<<(const AsmInstruction& instruction);
     CodeEmitter& operator<<(const AsmFunctionDefinition& func);

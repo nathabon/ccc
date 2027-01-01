@@ -34,7 +34,7 @@ public:
 
     X86_64Lowering() : instructions_({}) { };
 
-    AsmFunctionDefinition fromTAC(const TacFunction& func);
+    AsmFunctionDefinition fromTAC(const TacFunctionDefinition& func);
     AsmProgram fromTAC(const TacProgram& c);
 
 };
